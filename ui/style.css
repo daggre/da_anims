@@ -1,0 +1,106 @@
+:root {
+    --bg: rgba(18, 16, 14, 0.92);
+    --fg: #e8ddc8;
+    --dim: #8a7f6c;
+    --accent: #d8a657;
+    --brd-rad: 4px;
+
+    /* One knob for where the menu sits. Bottom-right: it leaves the centre of the screen — where
+       the character actually is — clear, which is the point of a menu you watch yourself act
+       through. */
+    --anchor-right: 3vw;
+    --anchor-bottom: 12vh;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: "Courier New", monospace;
+    color: var(--fg);
+    background: transparent;
+    overflow: hidden;
+    user-select: none;
+}
+
+.hidden { display: none !important; }
+
+#anims-hud {
+    position: absolute;
+    right: var(--anchor-right);
+    bottom: var(--anchor-bottom);
+
+    /* Fit the CONTENT. `width: max-content` sizes the box to the longest row it actually has, so a
+       four-item folder is a small box and "Rock Paper Scissors" is a wider one — instead of every
+       menu being the same 380px slab. The max-width is the only limit, and it's what makes the list
+       below wrap into a second column rather than run off the screen. */
+    width: max-content;
+    max-width: min(44vw, 720px);
+
+    background: var(--bg);
+    border: 1px solid var(--dim);
+    border-radius: var(--brd-rad);
+    padding: 10px 14px;
+}
+
+.title {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 24px;
+    border-bottom: 1px solid var(--dim);
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+    color: var(--accent);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-size: 13px;
+}
+
+.hint { color: var(--dim); font-size: 11px; text-transform: none; letter-spacing: 0; }
+
+/* The list grows DOWN and only spills sideways when it would outgrow the screen: a column that
+   wraps at max-height. So the box is as tall as its content up to ~half the screen, and a folder of
+   thirty songs becomes two columns on its own rather than by a layout decision made in advance. */
+.list {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    max-height: 46vh;
+    gap: 0 22px;
+}
+
+.row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 14px;
+    padding: 3px 6px;
+    border-radius: var(--brd-rad);
+    cursor: pointer;
+    font-size: 14px;
+    white-space: nowrap;
+    /* Keeps the key from jittering left and right between rows. */
+    min-width: 170px;
+}
+
+/* Hover and keyboard caret are the SAME highlight: in a cursor session the mouse moves it, in a
+   keyboard session the arrows do, and release fires whatever is highlighted either way.
+   The highlight is `.active`, driven from JS — NOT the `:hover` pseudo-class. Releasing the key
+   over no row has to mean "nothing is selected", and a CSS-only hover can't be cleared by script. */
+.row.active {
+    background: rgba(216, 166, 87, 0.18);
+    color: #fff;
+    text-shadow: 0 0 6px var(--accent);
+}
+
+.row .label { overflow: hidden; text-overflow: ellipsis; }
+.row .key { color: var(--accent); font-weight: bold; }
+.row.nokey .key { color: var(--dim); }
+
+/* A submenu row drills in; the marker makes that legible without a second column. */
+.row.menu .label::before { content: "› "; color: var(--dim); }
+
+/* Configure mode only. A hidden row still RENDERS here — struck through — because hiding is done by
+   clicking it, so a row that vanished could never be clicked again to bring it back. */
+.row.hidden-pref { opacity: 0.45; font-style: italic; text-decoration: line-through; }

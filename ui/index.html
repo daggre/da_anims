@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="anims-hud" class="hidden">
+        <div class="title">
+            <span id="anims-title">Actions</span>
+            <span id="anims-hint" class="hint"></span>
+        </div>
+        <!-- One list, not a folders column beside an options column. Folders sort to the top and
+             wear a marker; past that they are the same kind of row, and a menu with three folders
+             and no options should not render as a half-empty two-column box. -->
+        <div id="anims-list" class="list"></div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>

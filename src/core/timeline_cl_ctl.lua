@@ -1,0 +1,387 @@
+-- The timeline (issue 03). A state owns a timeline, not an animation.
+--
+-- Three tracks — anims, props, events — fired in offset order by ONE driver thread per activation.
+-- The two conflated da_xanims fields separate here:
+--
+--   hold   how long the ANIM plays   (-1 = natural end / forever)     was `animDuration`
+--   await  how long the QUEUE blocks before advancing                 was `duration`
+--
+-- A row whose `hold` outlives the state's `await` IS fire-and-forget: it's recorded in the layer
+-- set, reported live by `/anims state`, and stopped at cleanup. Nothing stopped layers in
+-- da_xanims, which is why stacked anims leaked.
+--
+-- On cancel/transition the driver thread EXITS. Pending rows are therefore unreachable, not
+-- guarded — nobody writes a check, the absence of the thread IS the check. That is the fix for the
+-- nine hand-written `if info.exit then return info end` guards in ranchTools.lua.
+local Core = AnimsCore
+
+local Timeline = {}
+Core.timeline = Timeline
+
+local function loadDict(dict)
+    if HasAnimDictLoaded(dict) then return true end
+    RequestAnimDict(dict)
+    local cutoff = GetGameTimer() + 2000
+    while not HasAnimDictLoaded(dict) do
+        Citizen.Wait(0)
+        if GetGameTimer() > cutoff then
+            log.error("anims: anim dict never loaded (bad name?): " .. tostring(dict))
+            return false
+        end
+    end
+    return true
+end
+
+-- Row values can be BINDINGS rather than literals: `rate = { from = "args.skill", min = .8, max = 1.4 }`.
+-- Values are data so a builder can round-trip them; hooks are side effects only. The engine never
+-- reads a hook's return value — that was the AnimInfo race.
+local function resolve(value, run)
+    if type(value) ~= "table" or not value.from then return value end
+
+    local src = run
+    for part in value.from:gmatch("[^%.]+") do
+        src = type(src) == "table" and src[part] or nil
+    end
+    if src == nil then return value.default end
+
+    local n = tonumber(src)
+    if n == nil then
+        -- A binding does not have to be a number. The stew's bowl is whichever one the item said it
+        -- was (`args.propset` = "Cobbler"), and that is a name, not a quantity. A binding that
+        -- declares min/max is asking to be a number, so a non-numeric one there is still an error.
+        if value.min or value.max then return value.default end
+        return src
+    end
+
+    if value.min and n < value.min then n = value.min end
+    if value.max and n > value.max then n = value.max end
+    return n
+end
+
+-- ===================== the anims track =====================
+
+-- Defaults MATCH `da_anim.ped` (da_lib), which is what every da_xanims anim was played through and
+-- what therefore looked right in game. Getting these wrong shows up as a GAP between anims: a
+-- slower blend-in starts the next anim from nothing, and a hard blend-out snaps the last one off
+-- rather than easing it under its successor.
+--
+-- In particular `blendOut` is passed as da_lib passes it — POSITIVE. The hand-rolled TaskPlayAnim
+-- here used to send `-blendOut` at a default of 2.0, so every row in the resource blended out four
+-- times harder than upstream, and with the opposite sign. (The per-row `blendOut` that ADR-0013
+-- measured is the one on `StopAnimTask` — the CANCEL path, `stopLayer` below. Different call,
+-- different argument; they were being conflated.)
+local BLEND_IN_DEFAULT  = 3.0
+local BLEND_OUT_DEFAULT = 0.5
+
+local function playAnimRow(run, row)
+    local ped = Core.entity.target(row.actor, run.ped)
+    if not ped or not DoesEntityExist(ped) then
+        _ENV.__anims_lastError = ("no ped for row %s (run.ped=%s exists=%s)")
+            :format(tostring(row.anim), tostring(run.ped), tostring(ped and DoesEntityExist(ped)))
+        return
+    end
+    if not loadDict(row.dict) then
+        _ENV.__anims_lastError = ("dict never loaded: %s"):format(tostring(row.dict))
+        return
+    end
+
+    local hold     = resolve(row.hold, run)
+    local blendIn  = resolve(row.blendIn, run)  or BLEND_IN_DEFAULT
+    local blendOut = resolve(row.blendOut, run) or BLEND_OUT_DEFAULT
+    local rate     = resolve(row.rate, run)     or 0.0
+
+    da_anim.ped(ped, row.dict, row.anim, {
+        blendIn  = blendIn,
+        blendOut = blendOut,
+        duration = hold or -1,
+        flags    = row.flag or 0,
+        rate     = rate,
+        ikFlags  = row.ikFlags or 0,
+        filter   = row.taskFilter or false,
+    })
+
+    -- The layer set. Every row we started, so cleanup can stop exactly what we started — with
+    -- that row's own blendOut (ADR-0013: a blanket ClearPedTasks would skip the blend and snap
+    -- every live row).
+    --
+    -- The row's RAW blendOut (nil if it didn't say), not the play default: `stopLayer` has its own
+    -- default because it's a different native taking a differently-scaled argument.
+    run.layers[#run.layers + 1] = {
+        ped = ped, dict = row.dict, anim = row.anim,
+        blendOut = resolve(row.blendOut, run), actor = row.actor,
+        startedAt = GetGameTimer(),
+    }
+end
+
+-- Stop one row with its own blendOut. Per ADR-0013 StopAnimTask isolates a single layer, so this
+-- leaves the other rows playing.
+local function stopLayer(layer)
+    if layer.ped and DoesEntityExist(layer.ped) then
+        StopAnimTask(layer.ped, layer.dict, layer.anim, layer.blendOut or 2.0)
+    end
+end
+
+Timeline.stopLayers = function(run)
+    for _, layer in ipairs(run.layers) do stopLayer(layer) end
+    run.layers = {}
+end
+
+-- What's REALLY on the ped, versus what we think is — the check `/anims state` prints.
+Timeline.layerIsPlaying = function(layer)
+    if not layer.ped or not DoesEntityExist(layer.ped) then return false end
+    return IsEntityPlayingAnim(layer.ped, layer.dict, layer.anim, 3)
+end
+
+-- ===================== the props track =====================
+
+local function runPropRow(run, row)
+    local decl = run.scenario.props[row.prop]
+    if not decl then return end
+
+    -- `expression` is not one of the exclusive actions below — it RIDES one. Upstream spelled
+    -- "produce the bowl, full" as an attach followed by an expression call, and putting those on two
+    -- rows at the same offset would leave their order to table.sort, which is not stable. So a row
+    -- may attach AND express, and the expression lands after whatever the row did.
+    local function express()
+        if row.expression ~= nil then
+            Core.entity.expressProp(row.prop, resolve(row.expression, run))
+        end
+    end
+
+    if row.spawn then
+        -- Put it in the world, not in a hand: `spawn = { angle = 133.5, dist = 0.708, z = -1.0 }`
+        -- is the log on the ground next to the fire, waiting to be picked up by a later attach row.
+        local spec = type(row.spawn) == "table" and row.spawn or {}
+        Core.entity.spawnProp(row.prop, spec.propset or decl.propset, spec,
+            { scope = decl.persist and "persistent" or "scenario", runId = run.runId })
+    elseif row.discard then
+        Core.entity.discardProp(row.prop)
+        return   -- nothing left to express on
+    elseif row.detach then
+        local opts = type(row.detach) == "table" and row.detach or {}
+        Core.entity.detachProp(row.prop, opts)
+    elseif row.attach then
+        -- `attach` is a propset ref ("Banjo.SitHoldFemale"), or `true` for the declared default, or
+        -- a BINDING naming a variant of the declared propset — which is how one stew scenario serves
+        -- six stews: the bowl is declared `propset = "Bowl"`, and the item that started the run says
+        -- which one (`attach = { from = "args.propset", default = "Stew" }` -> "Bowl.Cobbler").
+        local ref = row.attach
+        if type(ref) == "table" then
+            local variant = resolve(ref, run)
+            ref = variant and (decl.propset .. "." .. tostring(variant)) or decl.propset
+        elseif ref == true then
+            ref = decl.propset
+        end
+        Core.entity.attachProp(row.prop, ref, Core.entity.target(decl.actor, run.ped),
+            { scope = decl.persist and "persistent" or "scenario", runId = run.runId })
+    elseif row.anim then
+        Core.entity.animProp(row.prop, row.dict, row.anim, row)
+    end
+
+    express()
+end
+
+-- ===================== the events track: `lookup` =====================
+--
+-- PHASE TWO of the two-phase target check. The condition already gated the menu ("a trough is
+-- somewhere near you") — but that was true when the menu OPENED, and the player has since walked
+-- three metres and picked an option. This row resolves the ACTUAL target, at fire time, and it is
+-- the authoritative one. A single pre-enter resolve would be gating on stale information.
+--
+--     events = {
+--         { at = 0,    lookup = "waterTrough", into = "trough", onFail = "abort" },
+--         { at = 3000, lookup = "waterTrough",                  onFail = "exit"  },   -- re-verify
+--         { at = 4000, run = fillTrough },                                            -- consequence
+--     },
+--
+-- `into` binds the resolved instance onto the run's ctx, where a later `run` row reads it
+-- (`ctx.trough.entity`). A lookup with no `into` is a pure re-verification: it just has to succeed.
+--
+-- `onFail` is an AUTHORING choice, not an engine policy — anti-exploit versus forgiving differs per
+-- scenario, and the engine has no business deciding which a trough is:
+--
+--   abort  nothing played, bail clean (the t=0 case: you never started)
+--   exit   run the exit timeline (you're mid-animation; put the bucket down)
+--   idle   go back to the idle — well-defined, there's exactly one
+--   skip   carry on regardless
+--
+-- This is what replaces `onStart` acquiring a world target and bailing on nil, and the nine
+-- hand-written `if info.exit then return info end` guards in ranchTools.lua. A cancelled row is
+-- UNREACHABLE (its driver thread is gone), not guarded.
+local function runLookupRow(run, row)
+    local kind = row.kind or "interact"
+    local hit  = da_interact.lookup(kind, row.lookup, row.radius)
+
+    if hit then
+        if row.into then run.ctx[row.into] = hit end
+        return true
+    end
+
+    local onFail = row.onFail or "abort"
+    log.debug(("anims: lookup '%s %s' found nothing -> %s"):format(kind, tostring(row.lookup), onFail))
+
+    if onFail == "skip" then return true end
+    if onFail == "exit" then
+        run.ctx:exit()
+    elseif onFail == "idle" then
+        run.ctx:go(run.scenario.idleId)
+    else
+        run.ctx:abort()
+    end
+    return false
+end
+
+-- ===================== the driver =====================
+
+-- Rows in offset order, one thread, one activation. `onDone` fires when the state's `await`
+-- elapses — NOT when the last row does, because a fire-and-forget row outlives the state.
+Timeline.play = function(run, state, onDone)
+    local activationId = run.activationId
+
+    -- The activation is the unit of validity. Every check below is against this id, so a stale
+    -- thread from a finished state can't touch the next one.
+    local function stale() return run.activationId ~= activationId end
+
+    -- Build one ordered row list across the three tracks.
+    local rows = {}
+    for _, r in ipairs(state.anims)    do rows[#rows + 1] = { at = r.at, kind = "anim",  row = r } end
+    for _, r in ipairs(state.propRows) do rows[#rows + 1] = { at = r.at, kind = "prop",  row = r } end
+    for _, r in ipairs(state.events)   do rows[#rows + 1] = { at = r.at or 0, kind = "event", row = r } end
+    table.sort(rows, function(a, b) return a.at < b.at end)
+
+    run.pending = rows
+    local startedAt = GetGameTimer()
+
+    -- PRELOAD every dict this state will need, now, on its own thread. A row loads its dict at fire
+    -- time, and if the dict is cold that load happens INSIDE the row's slot — the anim starts late
+    -- by however long the stream took, which is a gap the timeline never asked for. A song crosses
+    -- dicts mid-timeline (the 120bpm intro, then the 80bpm body), so this is not hypothetical.
+    -- `loadDict` at fire time stays as the safety net.
+    Citizen.CreateThread(function()
+        local seen = {}
+        for _, r in ipairs(state.anims) do
+            if r.dict and not seen[r.dict] then
+                seen[r.dict] = true
+                RequestAnimDict(r.dict)
+            end
+        end
+    end)
+
+    -- The LOOP REGION (`loop = { from = <ms> }`). A timeline is finite; an endless instrument style
+    -- is not — upstream spelled "play forever" by pointing the last anim's `next` back at row 2,
+    -- skipping the intro. That's a loop marker on a timeline, so it's one field, not a queue
+    -- primitive: after the cycle (the state's `await`) elapses, the driver rewinds to `from` and
+    -- replays every row at or after it. A looping state never advances the queue — it parks like an
+    -- idle until the player picks something else, and the menu still resolves to the destination
+    -- idle (Queue.destination follows `next`), so there's always a way out.
+    local loop     = state.loop
+    local loopFrom = loop and (loop.from or 0) or nil
+    local cycle    = loop and state.await or nil
+
+    local firstOfCycle = 1
+    if loop then
+        for i, entry in ipairs(rows) do
+            if entry.at >= loopFrom then firstOfCycle = i break end
+        end
+    end
+
+    local function fire(i, entry, epoch)
+        local waitFor = (epoch + entry.at) - GetGameTimer()
+        if waitFor > 0 then Citizen.Wait(waitFor) end
+        if stale() then return false end   -- cancelled: the pending rows are simply unreachable
+
+        local row = entry.row
+        -- A row can carry its own `when` — which is how IsPedMale leaves the hook bodies
+        -- (`{ prop = "banjo", attach = "Banjo.SitHoldFemale", when = { isMale = false } }`).
+        -- pcall'd per row: one bad row must not kill the driver and silently strand every row
+        -- behind it. The error is stashed where da_test can read it, because a client-side Lua
+        -- error is invisible from the server console.
+        local ok, e = pcall(function()
+            if row.when ~= nil and not Core.condition.check(row.when) then return end
+            if entry.kind == "anim" then
+                playAnimRow(run, row)
+            elseif entry.kind == "prop" then
+                runPropRow(run, row)
+            elseif entry.kind == "event" then
+                if row.lookup then
+                    if not runLookupRow(run, row) then return end
+                end
+                if row.run then row.run(run.ctx) end
+            end
+        end)
+        if not ok then
+            _ENV.__anims_lastError = ("%s row %d (%s): %s")
+                :format(entry.kind, i, tostring(row.anim or row.prop or "event"), tostring(e))
+            log.error("anims: " .. _ENV.__anims_lastError)
+        end
+        run.fired = i
+        return true
+    end
+
+    Citizen.CreateThread(function()
+        local epoch = startedAt
+        local first = 1
+
+        while true do
+            for i = first, #rows do
+                if not fire(i, rows[i], epoch) then return end
+            end
+            if not loop then return end
+
+            -- Play out the tail of the cycle, then rewind. The new epoch is shifted so that the row
+            -- sitting AT `from` fires the instant the old cycle ends — no seam.
+            local tail = (epoch + cycle) - GetGameTimer()
+            if tail > 0 then Citizen.Wait(tail) end
+            if stale() then return end
+
+            epoch = epoch + (cycle - loopFrom)
+            first = firstOfCycle
+            run.loops = (run.loops or 0) + 1
+        end
+    end)
+
+    -- The queue blocks on `await`, independently of the rows — that's the whole point of splitting
+    -- hold from await.
+    Citizen.CreateThread(function()
+        local await = state.await
+
+        -- A looping state's `await` is its CYCLE, not its end: it never advances on its own.
+        if loop then return end
+
+        if await == false then
+            -- advance immediately; the rows keep playing behind us
+        elseif type(await) == "number" then
+            local elapsed = GetGameTimer() - startedAt
+            if await > elapsed then Citizen.Wait(await - elapsed) end
+        else
+            -- Default: block until the state's PRIMARY row finishes. Poll IsEntityPlayingAnim,
+            -- with a settle window first — the anim isn't reported as playing the instant it's
+            -- tasked, so polling immediately would read "already finished" and fall straight through.
+            local primary
+            for _, r in ipairs(state.anims) do
+                if not Core.isLayerFlag(r.flag) then primary = r break end
+            end
+            primary = primary or state.anims[1]
+
+            if primary then
+                Citizen.Wait(primary.at + 100)
+                local ped = Core.entity.target(primary.actor, run.ped)
+                local cutoff = GetGameTimer() + 30000   -- a looping row would otherwise block forever
+                while not stale()
+                    and DoesEntityExist(ped)
+                    and IsEntityPlayingAnim(ped, primary.dict, primary.anim, 3)
+                    and GetGameTimer() < cutoff do
+                    -- 5ms, not 50. This poll runs out the clock on an anim with no `await`, and
+                    -- whatever it overshoots by is DEAD AIR: the anim has already ended, and the
+                    -- next state's first row hasn't been tasked yet. At 50ms that's up to three
+                    -- frames of the ped standing there between every fidget and the idle it
+                    -- returns to. da_xanims polled at 5.
+                    Citizen.Wait(5)
+                end
+            end
+        end
+
+        if stale() then return end
+        if onDone then onDone() end
+    end)
+end
