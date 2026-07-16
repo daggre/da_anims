@@ -136,14 +136,18 @@ end
 
 -- `play(id, stateId, args)`. Entering a scenario while one is running exits the active one first —
 -- a RULE OF THE QUEUE, not a special case buried in an event handler.
-Queue.play = function(scenarioId, stateId, args)
+-- `opts.ignoreWhen` skips the availability gate — the editor previews a scenario whether or not its
+-- `when` currently passes (you author it where it can't yet trigger). Normal play never sets it.
+Queue.play = function(scenarioId, stateId, args, opts)
     local s = Core.get(scenarioId)
     if not s then
         log.error("anims: no scenario '" .. tostring(scenarioId) .. "'")
         return false
     end
 
-    if s.when and not Core.condition.check(s.when) then
+    local ignoreWhen = opts and opts.ignoreWhen
+
+    if not ignoreWhen and s.when and not Core.condition.check(s.when) then
         log.debug("anims: scenario '" .. scenarioId .. "' is not available right now (`when` failed)")
         return false
     end
@@ -153,7 +157,7 @@ Queue.play = function(scenarioId, stateId, args)
         log.error("anims: scenario '" .. scenarioId .. "' has no state '" .. tostring(stateId) .. "'")
         return false
     end
-    if state.when and not Core.condition.check(state.when) then
+    if not ignoreWhen and state.when and not Core.condition.check(state.when) then
         log.debug("anims: state '" .. state.id .. "' is not available right now (`when` failed)")
         return false
     end
@@ -174,6 +178,42 @@ Queue.play = function(scenarioId, stateId, args)
         enter(Core.run.start(s, args), state)
     end)
     return true
+end
+
+-- Editor preview: play a state the way you'd REACH it in game, not from a cold jump.
+--
+-- A fidget is meant to LAYER over the idle — many are upper-body only and rely on the idle's
+-- full-body loop to hold the lower body. Jumping straight into such a fidget from a fresh run leaves
+-- the legs on the game's default idle (or nothing). So establish the idle first, let its base row
+-- task onto the ped, then `go` onto it — which is exactly what picking a fidget from the menu does
+-- (entering a state does NOT stop the previous state's layers, so the idle persists underneath).
+--
+-- Every other role plays from where it naturally starts.
+Queue.preview = function(scenarioId, stateId, opts)
+    local s = Core.get(scenarioId)
+    if not s then return false end
+    local state = stateId and s.states[stateId] or nil
+
+    if state and state.role == "fidget" and s.idleId and s.idleId ~= stateId then
+        Citizen.CreateThread(function()
+            if not Queue.play(scenarioId, s.idleId, nil, opts) then return end
+            -- Wait for the idle run to be live and its base row to have tasked; entering the fidget
+            -- makes the idle's driver thread stale, so its rows must have fired before we jump.
+            local deadline = GetGameTimer() + 3000
+            while GetGameTimer() < deadline do
+                local run = Core.run.current
+                if run and run.scenario.id == scenarioId and run.state and run.state.id == s.idleId then
+                    break
+                end
+                Citizen.Wait(10)
+            end
+            Citizen.Wait(120)
+            Queue.go(stateId)
+        end)
+        return true
+    end
+
+    return Queue.play(scenarioId, stateId, nil, opts)
 end
 
 -- Jump to another state of the CURRENT scenario. This is what a hook's ctx:go() calls.

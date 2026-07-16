@@ -58,6 +58,51 @@ local function resolve(value, run)
     return n
 end
 
+-- ===================== how long is this anim? =====================
+--
+-- `GetAnimDuration(dict, anim)` answers in SECONDS, as a float. It needs the dict LOADED — on a cold
+-- dict it answers 0, which is indistinguishable from a typo'd anim name, so the load below is not
+-- optional and this must be called from a coroutine.
+--
+-- This is the number the whole resource was missing. Issue 12 had to run a throwaway probe to time
+-- the banjo chain by hand; every other config guessed, or inherited a guess from da_xanims. Cached
+-- per dict+anim: the answer is a property of the asset and cannot change at runtime.
+local lengths = {}   -- "dict|anim" -> ms, or `false` for "asked, and the engine doesn't know"
+
+Timeline.animLength = function(dict, anim)
+    if not dict or not anim then return nil end
+
+    local key = dict .. "|" .. anim
+    local hit = lengths[key]
+    if hit ~= nil then return hit or nil end
+
+    if not loadDict(dict) then
+        lengths[key] = false
+        return nil
+    end
+
+    local ms = math.floor(((tonumber(GetAnimDuration(dict, anim)) or 0) * 1000) + 0.5)
+    if ms <= 0 then
+        log.warn(("anims: GetAnimDuration knows nothing about '%s / %s' — bad anim name?")
+            :format(dict, anim))
+        lengths[key] = false
+        return nil
+    end
+
+    lengths[key] = ms
+    return ms
+end
+
+-- The row whose length the state's timing hangs off: the first FULL-BODY row, or failing that the
+-- first row at all. Same choice the `await`-less poll below makes, deliberately — "the primary row"
+-- has to mean one thing.
+local function primaryRow(state)
+    for _, r in ipairs(state.anims) do
+        if not Core.isLayerFlag(r.flag) then return r end
+    end
+    return state.anims[1]
+end
+
 -- ===================== the anims track =====================
 
 -- Defaults MATCH `da_anim.ped` (da_lib), which is what every da_xanims anim was played through and
@@ -231,6 +276,65 @@ local function runLookupRow(run, row)
     return false
 end
 
+-- ===================== await = "auto" =====================
+--
+-- `await` is not a delay. When it elapses the state ends, and on a one-shot gesture that means the
+-- run finishes and `stopLayers` blends every row out — so **`await` is a hard cutoff on the anim**.
+--
+-- da_xanims' `duration` was not that. It was passed to TaskPlayAnim as the play duration AND used as
+-- the queue wait, and a monitor loop re-tasked the anim whenever it stopped playing. Porting those
+-- hand-set numbers across as `await` gave them a meaning they never carried, which is why a 600ms
+-- wave now blends out halfway through a 2-second animation.
+--
+-- So don't guess the number: MEASURE it. `await = "auto"` reads the primary row's real length and
+-- hands control back slightly BEFORE the natural end, which is the house preference — the blend
+-- eases you into player control instead of pinning you in place through the tail of an exit.
+--
+--   await = "auto"                    length - 250ms (the default trim)
+--   await = { auto = true, trim = 0 } the full natural length
+--   await = { auto = 0.8 }            80% through — the banjo handoff (issue 12), where the idle's
+--                                     loop takes over the settle rather than waiting it out
+--
+-- `at` is added back on: a row that starts 400ms in doesn't finish until 400ms later than its length.
+local AUTO_TRIM = 250
+local AUTO_MIN  = 150   -- never advance so early the anim has barely begun
+
+Timeline.isAuto = function(await)
+    return await == "auto" or (type(await) == "table" and await.auto ~= nil)
+end
+
+-- Returns ms, or nil if the engine couldn't tell us — in which case the caller falls back to the
+-- poll, which is slower but always works.
+Timeline.resolveAuto = function(state)
+    -- A LOOPING row has no natural end — its length is one cycle — so it can't be what `auto`
+    -- measures. Prefer the first non-looping row (full-body first, as always); if every row loops,
+    -- there's nothing to measure and the caller falls back to the poll.
+    local row = primaryRow(state)
+    if row and Core.isLoopFlag(row.flag) then
+        row = nil
+        for _, r in ipairs(state.anims) do
+            if not Core.isLoopFlag(r.flag) then row = r break end
+        end
+    end
+    if not row then return nil end
+
+    local len = Timeline.animLength(row.dict, row.anim)
+    if not len then return nil end
+
+    local spec  = state.await
+    local trim  = AUTO_TRIM
+    local scale = nil
+
+    if type(spec) == "table" then
+        if type(spec.auto) == "number" then scale = spec.auto end
+        if spec.scale then scale = spec.scale end
+        if spec.trim  then trim  = spec.trim end
+    end
+
+    local ms = scale and (len * scale) or (len - trim)
+    return math.max(math.floor((row.at or 0) + ms), AUTO_MIN)
+end
+
 -- ===================== the driver =====================
 
 -- Rows in offset order, one thread, one activation. `onDone` fires when the state's `await`
@@ -348,6 +452,16 @@ Timeline.play = function(run, state, onDone)
         -- A looping state's `await` is its CYCLE, not its end: it never advances on its own.
         if loop then return end
 
+        -- "auto": resolve against the anim's measured length. Falls back to the poll below if the
+        -- engine can't tell us — a bad anim name shouldn't hang the state forever.
+        if Timeline.isAuto(await) then
+            await = Timeline.resolveAuto(state)
+            if not await then
+                log.warn(("anims: state '%s' asked for await = auto, but the anim's length is " ..
+                    "unknown — falling back to polling"):format(state.id))
+            end
+        end
+
         if await == false then
             -- advance immediately; the rows keep playing behind us
         elseif type(await) == "number" then
@@ -357,11 +471,7 @@ Timeline.play = function(run, state, onDone)
             -- Default: block until the state's PRIMARY row finishes. Poll IsEntityPlayingAnim,
             -- with a settle window first — the anim isn't reported as playing the instant it's
             -- tasked, so polling immediately would read "already finished" and fall straight through.
-            local primary
-            for _, r in ipairs(state.anims) do
-                if not Core.isLayerFlag(r.flag) then primary = r break end
-            end
-            primary = primary or state.anims[1]
+            local primary = primaryRow(state)
 
             if primary then
                 Citizen.Wait(primary.at + 100)

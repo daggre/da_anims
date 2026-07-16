@@ -91,7 +91,7 @@ local function inspectionFamily(prefix, dict, when, opts)
                     { at = 0,   dict = dict, anim = mode .. "_exit", flag = LOCO },
                     { at = 900, dict = dict, anim = "base_exit",     flag = LOCO },
                 },
-                await = exitAwait or 1000,
+                await = exitAwait or "auto",
             },
 
             to_twin  = bridge(twin, mode .. "_exit"),
@@ -131,7 +131,7 @@ local function inspectionFamily(prefix, dict, when, opts)
 
     build("base",  false, "e", opts.examine or "Examine Weapon")
     build("base",  true,  nil, opts.examine or "Examine Weapon")
-    build("clean", false, "w", "Clean With Rag", 3000)
+    build("clean", false, "w", "Clean With Rag")
     build("aim",   false, "s", "Inspect Sights")
     build("aim",   true,  nil, "Inspect Sights")
     if flip then
@@ -277,14 +277,14 @@ da_anims.scenario("longarm_crouch_track", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit_withprop", anim = "exit_front" } },
-            await = 1200,
+            await = "auto",
         },
     },
 })
 
 da_anims.gesture("knife_slash", "Cut Front", { [INSPECT] = "x" }, {
     dict = "ai_gestures@arthur@standing@to_horse", anim = "horse_cut_free_knife",
-    await = 1000, flag = Flag.DontSuppressLoco,
+    flag = Flag.DontSuppressLoco,
     when = { hasWeapon = true, hasPrimaryWeapon = true, hasPrimaryKnife = true,
              hasSecondaryWeapon = false },
 })

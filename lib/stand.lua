@@ -31,7 +31,7 @@ da_anims.scenario("generic_standing", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 400,
+            await = "auto",
         },
     },
 })
@@ -80,7 +80,7 @@ da_anims.scenario("stand_badass", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 900,
+            await = "auto",
         },
     },
 })
@@ -135,7 +135,7 @@ da_anims.scenario("stand_hand_hip", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 1000,
+            await = "auto",
         },
     },
 })
@@ -183,7 +183,7 @@ da_anims.scenario("stand_hands_at_back", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 1900,
+            await = "auto",
         },
     },
 })
@@ -225,7 +225,7 @@ da_anims.scenario("stand_crossarms_sass", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 1200,
+            await = "auto",
         },
     },
 })
@@ -254,7 +254,7 @@ da_anims.scenario("stand_crossarms_relaxed", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front", flag = Flag.Move } },
-            await = 600,
+            await = "auto",
         },
     },
 })
@@ -296,7 +296,7 @@ da_anims.scenario("stand_crossarms", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 900,
+            await = "auto",
         },
     },
 })
@@ -342,7 +342,7 @@ da_anims.scenario("shy_hold_wrist", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 1000,
+            await = "auto",
         },
     },
 })
@@ -384,7 +384,7 @@ da_anims.scenario("wait_impatient_sass", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 800,
+            await = "auto",
         },
     },
 })
@@ -426,7 +426,7 @@ da_anims.scenario("wait_impatient_swing_arms", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front", blendIn = 1.0 } },
-            await = 1000,
+            await = "auto",
         },
     },
 })
@@ -468,7 +468,7 @@ da_anims.scenario("wait_impatient_wrist_front", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 900,
+            await = "auto",
         },
     },
 })
@@ -510,7 +510,7 @@ da_anims.scenario("wait_hands_on_hips", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 1500,
+            await = "auto",
         },
     },
 })
@@ -540,7 +540,7 @@ da_anims.scenario("hand_on_revolver", {
         exit = {
             role  = "exit",
             anims = { { anim = "base", flag = Flag.Move, blendIn = 1.0, blendOut = 1.0 } },
-            await = 500,
+            await = "auto",
         },
     },
 })
@@ -566,7 +566,7 @@ da_anims.scenario("hands_on_gunbelt", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front", blendIn = 1.0 } },
-            await = 500,
+            await = "auto",
         },
     },
 })
@@ -593,7 +593,7 @@ da_anims.scenario("lean_on_leg_up", {
         exit = {
             role  = "exit",
             anims = { { anim = "base", blendOut = 1.0 } },
-            await = 50,
+            await = "auto",
         },
     },
 })
@@ -635,7 +635,7 @@ da_anims.scenario("warm_by_fire", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 700,
+            await = "auto",
         },
     },
 })
@@ -676,7 +676,7 @@ da_anims.scenario("warm_by_fire_f", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 4000,
+            await = "auto",
         },
     },
 })

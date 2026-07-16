@@ -33,7 +33,7 @@ da_anims.scenario("inspect_tracks", {
         exit = {
             role  = "exit",
             anims = { { anim = "ig2_inspect_idletostand_charles" } },
-            await = 700,
+            await = "auto",
         },
     },
 })
@@ -89,7 +89,7 @@ da_anims.scenario("world_human_wash_kneel_river_maleb", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_back" } },
-            await = 600,
+            await = "auto",
         },
     },
 })
@@ -142,7 +142,7 @@ da_anims.scenario("world_human_wash_kneel_river_femaleb", {
         exit = {
             role  = "exit",
             anims = { { dict = "@walk_exit", anim = "exit_back" } },
-            await = 500,
+            await = "auto",
         },
     },
 })
@@ -240,7 +240,7 @@ da_anims.scenario("world_camp_fire_tend_sit_add_logs", {
         exit = {
             role  = "exit",
             anims = { { dict = "@exit", anim = "exit_back", blendIn = 1.0 } },
-            await = 3500,
+            await = "auto",
         },
     },
 })
@@ -307,7 +307,7 @@ da_anims.scenario("world_camp_fire_tend_sit_poke_fire", {
             anims = { { dict = "@exit", anim = "exit_back", blendIn = 1.0 } },
             props = { { prop = "firepoker", at = 500, detach = { distance = 1.2, angle = 15,
                                                                  settle = 3500, discard = true } } },
-            await = 5000,
+            await = "auto",
         },
     },
 })
@@ -405,7 +405,7 @@ da_anims.scenario("throw_rock", {
                         flag = Flag.Move } },
             props = { { prop = "rock", at = 650, detach = { velocity = 0.2, settle = 600,
                                                             discard = true } } },
-            await = 1400,
+            await = "auto",
         },
     },
 })

@@ -390,7 +390,7 @@ local function snack(id, name, menu, effects)
                 anims = { { dict = SNACK_EAT, anim = "quick_right_hand", flag = Flag.MoveHigh,
                             blendIn = 1.0, taskFilter = ARM } },
                 events = { { at = 0, run = function(ctx) fed(ctx) end } },
-                await  = 1500,
+                await  = "auto",
             },
         },
     })
@@ -434,7 +434,7 @@ da_anims.scenario("eat_generic_can", {
                                                       settle = 10000, discard = true } },
             },
             events = { { at = 0, run = function(ctx) fed(ctx) end } },
-            await  = 2700,
+            await  = "auto",
         },
     },
 })
@@ -507,7 +507,7 @@ da_anims.scenario("eat_generic_stew", {
                                                         settle = 10000, discard = true } },
             },
             events = { { at = 4600, run = function(ctx) fed(ctx, 0.5) end } },
-            await  = 6000,
+            await  = "auto",
         },
     },
 })
@@ -563,7 +563,7 @@ da_anims.scenario("squat_drink", {
         exit = {
             role  = "exit",
             anims = { { dict = BUCKET_DRINK .. "@stand_exit", anim = "exit_front" } },
-            await = 1600,
+            await = "auto",
         },
     },
 })
@@ -621,7 +621,7 @@ da_anims.scenario("fill_canteen", {
                 { at = 800, dict = "mech_inventory@item@_templates@cylinder@d12_h6-7_inspecty@offhand@base",
                   anim = "holster", blendIn = 2.0, rate = 0.02 },
             },
-            await = 1250,
+            await = "auto",
         },
     },
 })
@@ -702,7 +702,7 @@ da_anims.scenario("drink_canteen", {
             anims = { { dict = CANTEEN_HOLD, anim = "holster", flag = Flag.MoveHigh,
                         blendIn = 2.0, rate = 0.02 } },
             props = { { prop = "canteen", at = 900, discard = true } },
-            await = 950,
+            await = "auto",
         },
     },
 })

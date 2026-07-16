@@ -17,6 +17,15 @@
 
 da_anims.tags({
     -- ===== root =====
+    -- The player's own folder. Nothing is declared into it from a config — it's filled from the
+    -- favourites overlay in their prefs (menu_cl_ctl), and it PRUNES ITSELF AWAY when they haven't
+    -- starred anything, which is why it can sit here unconditionally.
+    --
+    -- Keyed "1" for two reasons: no root tag uses a digit, and da_trie sorts rows by key, so a digit
+    -- puts the folder a player actually uses at the TOP of the list instead of alphabetically buried.
+    -- (The scenarios inside it are auto-keyed 1-9 as well. Different folder, different keyspace.)
+    favorites = { key = "1", label = "Favorites" },
+
     stand     = { key = "s", label = "Stand" },
     sit       = { key = "t", label = "Sit"   },
     squat     = { key = "e", label = "Squat",

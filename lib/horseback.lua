@@ -52,7 +52,7 @@ local function duck(id, name, key, dict)
             exit = {
                 role  = "exit",
                 anims = { { anim = "outro", rate = 0.03 } },
-                await = 800,
+                await = "auto",
             },
         },
     })
@@ -69,11 +69,11 @@ duck("horse_duckright", "Duck Right", "d", "veh_horseback@seat_saddle@male@cover
 local RIDENTALK = "ai_gestures@script_story@ridentalk"
 
 da_anims.gesture("ridentalk_pos_nodding", "Nod Yes", { react = "5" }, {
-    dict = RIDENTALK, anim = "positive_nodding_002", await = 1200,
+    dict = RIDENTALK, anim = "positive_nodding_002",
     flag = Flag.Move, taskFilter = "headandneckonly_filter",
     when = { onMount = true } })
 
 da_anims.gesture("ridentalk_pos_punct_2", "Agree Right Hand", { talk_positive = "f" }, {
-    dict = RIDENTALK, anim = "positive_punctuate_002", await = 2000,
+    dict = RIDENTALK, anim = "positive_punctuate_002",
     flag = Flag.Move,
     when = { onMount = true } })

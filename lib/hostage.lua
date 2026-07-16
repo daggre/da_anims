@@ -65,7 +65,7 @@ da_anims.scenario("handsup", {
         exit = {
             role  = "exit",
             anims = { { anim = "outro", blendIn = 1.0, rate = 1.3 } },
-            await = 800,
+            await = "auto",
         },
     },
 })
@@ -109,7 +109,7 @@ da_anims.scenario("handsup_high", {
         exit = {
             role  = "exit",
             anims = { { anim = "outro", blendIn = 1.0, rate = 1.3 } },
-            await = 800,
+            await = "auto",
         },
     },
 })
@@ -146,7 +146,7 @@ da_anims.scenario("handsup_relax", {
         exit = {
             role  = "exit",
             anims = { { anim = "outro", blendIn = 1.0 } },
-            await = 800,
+            await = "auto",
         },
     },
 })
@@ -173,7 +173,7 @@ da_anims.scenario("hands_on_head_kneel", {
         exit = {
             role  = "exit",
             anims = { { anim = "hands_up_2_idle" } },
-            await = 1700,
+            await = "auto",
         },
     },
 })
@@ -200,7 +200,7 @@ da_anims.scenario("hands_on_head", {
         exit = {
             role  = "exit",
             anims = { { anim = "hands_up_2_idle" } },
-            await = 1700,
+            await = "auto",
         },
     },
 })
@@ -279,7 +279,7 @@ da_anims.scenario("hands_tied_kneel", {
         exit = {
             role  = "exit",
             anims = { { anim = "gped_host_knl_pst" } },
-            await = 11000,
+            await = "auto",
         },
     },
 })
@@ -319,7 +319,7 @@ da_anims.scenario("hands_tied_sit", {
         exit = {
             role  = "exit",
             anims = { { anim = "gped_host_sit_pst" } },
-            await = 12000,
+            await = "auto",
         },
     },
 })

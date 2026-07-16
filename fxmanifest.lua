@@ -63,6 +63,7 @@ client_scripts {
     'src/core/condition_cl_ctl.lua',
     'src/core/entity_cl_ctl.lua',
     'src/core/registry_cl_ctl.lua',
+    'src/core/serialize_cl_ctl.lua',
     'src/core/timeline_cl_ctl.lua',
     'src/core/guard_cl_ctl.lua',
     'src/core/run_cl_ctl.lua',

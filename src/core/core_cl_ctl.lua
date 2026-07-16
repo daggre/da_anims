@@ -42,6 +42,13 @@ Core.isLayerFlag = function(flag)
     return (tonumber(flag) or 0) & Flag.UpperBody ~= 0
 end
 
+-- A LOOPING row has no natural end, so its "length" is one cycle, not a duration you can be cut
+-- short of. Anything reasoning about whether an `await` truncates an anim has to skip these, or a
+-- perfectly healthy idle loop reads as a 13-second truncation.
+Core.isLoopFlag = function(flag)
+    return (tonumber(flag) or 0) & Flag.AF_LOOPING ~= 0
+end
+
 -- ADR-0013: a ped holds one full-body row + one upper-body row. Two rows of the SAME kind firing
 -- at the same instant on the same actor means one immediately evicts the other and silently
 -- vanishes — that's a config bug, so refuse it. Rows that supersede each other over TIME are the

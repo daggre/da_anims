@@ -7,13 +7,21 @@
 <body>
     <div id="anims-hud" class="hidden">
         <div class="title">
-            <span id="anims-title">Actions</span>
-            <span id="anims-hint" class="hint"></span>
+            <span class="crumb">
+                <!-- The mirror of the `›` a folder row wears: that one takes you down a level, this
+                     one takes you back up. It's the only way back in a cursor session, where there
+                     is no keyboard in the player's hands. Hidden at the root — see script.js. -->
+                <span id="anims-back" class="back hidden" title="Back">‹</span>
+                <span id="anims-title">Actions</span>
+            </span>
         </div>
         <!-- One list, not a folders column beside an options column. Folders sort to the top and
              wear a marker; past that they are the same kind of row, and a menu with three folders
              and no options should not render as a half-empty two-column box. -->
         <div id="anims-list" class="list"></div>
+        <!-- A footer, IN FLOW, so it takes real space under the list instead of floating over it.
+             It still must not decide how wide the menu is — see .hint in style.css. -->
+        <div id="anims-hint" class="hint"></div>
     </div>
     <script src="script.js"></script>
 </body>

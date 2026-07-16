@@ -139,7 +139,7 @@ da_anims.scenario("guitar", {
             role  = "exit",
             anims = { { dict = PUTDOWN .. "@stand_exit", anim = "exit_front" } },
             props = { { prop = "guitar", at = 0, discard = true } },
-            await = 600,
+            await = "auto",
         },
     },
 })
@@ -188,7 +188,7 @@ local sitStates = {
             role  = "exit",
             anims = { { dict = "@stand_exit_withprop", anim = "exit_front" } },
             props = { { prop = "guitar", at = 3600, discard = true } },
-            await = 3800,
+            await = "auto",
         },
 }
 
@@ -253,7 +253,7 @@ local standStates = {
         role  = "exit",
         anims = { { dict = PUTDOWN .. "@stand_exit", anim = "exit_front" } },
         props = { { prop = "guitar", at = 0, discard = true } },
-        await = 600,
+        await = "auto",
     },
 }
 

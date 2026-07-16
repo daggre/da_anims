@@ -183,7 +183,7 @@ da_anims.scenario("goldpan_kneeling", {
                 { at = 1000, dict = KNEEL .. "@stand_exit", anim = "exit_front", blendIn = 1.0 },
             },
             props = { { prop = "pan", at = 700, discard = true } },
-            await = 4300,
+            await = "auto",
         },
     },
 })
@@ -233,7 +233,7 @@ da_anims.scenario("oilfield_hammer_nail", {
             role  = "exit",
             anims = { { dict = HAMMER .. "@stand_exit", anim = "exit_front", blendIn = 2.2 } },
             props = { { prop = "hammer", at = 3000, detach = { discard = true } } },
-            await = 3100,
+            await = "auto",
         },
     },
 })

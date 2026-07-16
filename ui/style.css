@@ -1,22 +1,73 @@
 :root {
+    --brd-rad: 4px;
+
+    /* Where the menu sits: its LEFT edge two thirds across, growing rightwards. Still clear of the
+       centre of the screen — where the character actually is — which is the point of a menu you
+       watch yourself act through. */
+    --anchor-left: 66vw;
+    --anchor-bottom: 12vh;
+}
+
+/* ===== themes =====
+   The palette lives on the HUD, not on :root, so a theme class on the hud can override it and every
+   rule below — all of which style descendants of the hud — picks the new value up. Four colours is
+   the whole vocabulary:
+     --bg      the panel
+     --fg      row text
+     --dim     everything secondary: borders, hints, unkeyed rows, the folder marker
+     --accent  the key, the title, the star — the one colour that carries meaning
+     --sel     the highlight wash behind the active row (--accent at low alpha; it can't be derived
+               from --accent in plain CSS, so each theme states it)
+   Adding a theme is this block plus one entry in THEMES (Lua) and SETTINGS (JS). */
+#anims-hud,
+#anims-hud.theme-desert {
     --bg: rgba(18, 16, 14, 0.92);
     --fg: #e8ddc8;
     --dim: #8a7f6c;
     --accent: #d8a657;
-    --brd-rad: 4px;
+    --sel: rgba(216, 166, 87, 0.18);
+}
 
-    /* One knob for where the menu sits. Bottom-right: it leaves the centre of the screen — where
-       the character actually is — clear, which is the point of a menu you watch yourself act
-       through. */
-    --anchor-right: 3vw;
-    --anchor-bottom: 12vh;
+/* Snow — the black-and-white one. Ambarino in winter. */
+#anims-hud.theme-snow {
+    --bg: rgba(10, 10, 10, 0.92);
+    --fg: #e6e6e6;
+    --dim: #757575;
+    --accent: #ffffff;
+    --sel: rgba(255, 255, 255, 0.16);
+}
+
+/* Blood — red on near-black. */
+#anims-hud.theme-blood {
+    --bg: rgba(12, 7, 7, 0.94);
+    --fg: #e4d5d3;
+    --dim: #8b6360;
+    --accent: #d4342a;
+    --sel: rgba(212, 52, 42, 0.20);
+}
+
+/* Lake — Flat Iron in the blue hour. */
+#anims-hud.theme-lake {
+    --bg: rgba(9, 14, 20, 0.93);
+    --fg: #d6e2ec;
+    --dim: #6d8296;
+    --accent: #5bb3d9;
+    --sel: rgba(91, 179, 217, 0.18);
+}
+
+/* Forest — Tall Trees. */
+#anims-hud.theme-forest {
+    --bg: rgba(11, 16, 12, 0.93);
+    --fg: #d9e3d5;
+    --dim: #74886e;
+    --accent: #7fb069;
+    --sel: rgba(127, 176, 105, 0.18);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
     font-family: "Courier New", monospace;
-    color: var(--fg);
     background: transparent;
     overflow: hidden;
     user-select: none;
@@ -24,39 +75,109 @@ body {
 
 .hidden { display: none !important; }
 
+/* ===== size =====
+   ONE knob: the hud's font-size. Everything inside it is sized in `em`, so a single number scales
+   the text, the padding, the row height and the box together — rather than a "font size" that grows
+   the letters and leaves them rattling around in the same cramped rows.
+
+   Small is the size the menu has always been. The steps are deliberately uneven — 3px, then 2, then
+   2 — because the jump from 14 to 17 is the one that has to read as a real change, while the top of
+   the range wants finer control, not bigger leaps. */
+#anims-hud,
+#anims-hud.size-small  { font-size: 14px; }
+#anims-hud.size-medium { font-size: 17px; }
+#anims-hud.size-large  { font-size: 19px; }
+#anims-hud.size-huge   { font-size: 21px; }
+
 #anims-hud {
     position: absolute;
-    right: var(--anchor-right);
+    left: var(--anchor-left);
     bottom: var(--anchor-bottom);
 
     /* Fit the CONTENT. `width: max-content` sizes the box to the longest row it actually has, so a
        four-item folder is a small box and "Rock Paper Scissors" is a wider one — instead of every
        menu being the same 380px slab. The max-width is the only limit, and it's what makes the list
-       below wrap into a second column rather than run off the screen. */
+       below wrap into a second column rather than run off the screen.
+       Capped at the space actually LEFT of the right edge (the anchor is at 66vw, so ~31vw with a
+       margin), or a wide menu would grow straight off the screen instead of wrapping. At Large the
+       cap is what turns a long folder into two columns instead of a wall of text. */
     width: max-content;
-    max-width: min(44vw, 720px);
+    max-width: min(31vw, 620px);
 
+    /* The text colour lives HERE, not on body: --fg is defined on the hud (that's what lets a theme
+       class override it), so a body rule reading it would resolve to nothing and the rows would
+       inherit the default black. */
+    color: var(--fg);
     background: var(--bg);
     border: 1px solid var(--dim);
     border-radius: var(--brd-rad);
-    padding: 10px 14px;
+    padding: 0.7em 1em;
 }
 
 .title {
     display: flex;
-    justify-content: space-between;
     align-items: baseline;
-    gap: 24px;
     border-bottom: 1px solid var(--dim);
-    padding-bottom: 6px;
-    margin-bottom: 8px;
+    padding-bottom: 0.45em;
+    margin-bottom: 0.55em;
     color: var(--accent);
     letter-spacing: 1px;
     text-transform: uppercase;
-    font-size: 13px;
+    font-size: 0.93em;
 }
 
-.hint { color: var(--dim); font-size: 11px; text-transform: none; letter-spacing: 0; }
+/* The hint is ADVICE, not content: it must not decide how wide the menu is, but it must still take
+   up its own space rather than sit on top of the rows.
+     - `width: 0` is what the browser measures when sizing the `max-content` box, so the hint adds
+       NOTHING to the width. (In the title row it did the opposite — "configure — click to hide ·
+       click a key to rebind · right-click a folder" is longer than any row, so the whole menu sized
+       itself to the advice line.)
+     - `min-width: 100%` then stretches it to the width the ROWS settled on, and it wraps inside
+       that. A percentage min-width is ignored during intrinsic sizing, which is exactly why the two
+       don't fight.
+   Absolute positioning also solved the width, and that's what this replaced: out of flow, a hint
+   long enough to wrap grew UPWARD over the last rows and — being painted on top — swallowed their
+   clicks. The Settings row is the last row, so it was the one that stopped responding. */
+.hint {
+    width: 0;
+    min-width: 100%;
+    margin-top: 0.55em;
+    color: var(--dim);
+    font-size: 0.79em;
+    text-transform: none;
+    letter-spacing: 0;
+    line-height: 1.3;
+}
+
+/* Hints off (a setting): no advice line, and no space held for one. */
+#anims-hud.no-hints .hint { display: none; }
+
+/* In configure mode the title bar is the drag GRIP — the one strip of the menu with nothing
+   clickable on it, so a drag can't be mistaken for picking something. Right-click it to reset. */
+#anims-hud.configure .title { cursor: grab; }
+#anims-hud.dragging .title { cursor: grabbing; }
+/* Text selection turns a drag into a highlight-drag halfway through. */
+#anims-hud.dragging { user-select: none; }
+
+.crumb { display: flex; align-items: baseline; gap: 0.45em; }
+
+/* The back arrow. Sized up from the title text so it reads as a control rather than a letter, and
+   given a real hit area — in a cursor session this is a click target, not decoration. */
+.back {
+    color: var(--dim);
+    cursor: pointer;
+    font-size: 1.3em;
+    line-height: 1;
+    padding: 0 0.25em;
+    margin-left: -0.25em;
+    border-radius: var(--brd-rad);
+}
+
+.back:hover {
+    color: #fff;
+    background: var(--sel);
+    text-shadow: 0 0 6px var(--accent);
+}
 
 /* The list grows DOWN and only spills sideways when it would outgrow the screen: a column that
    wraps at max-height. So the box is as tall as its content up to ~half the screen, and a folder of
@@ -67,34 +188,61 @@ body {
     flex-wrap: wrap;
     align-content: flex-start;
     max-height: 46vh;
-    gap: 0 22px;
+    gap: 0 1.5em;
 }
 
 .row {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 14px;
-    padding: 3px 6px;
+    gap: 1em;
+    padding: 0.22em 0.45em;
     border-radius: var(--brd-rad);
     cursor: pointer;
-    font-size: 14px;
     white-space: nowrap;
     /* Keeps the key from jittering left and right between rows. */
-    min-width: 170px;
+    min-width: 12em;
 }
+
+/* KEYBOARD session: the mouse is not a participant.
+   SetNuiFocus(true, false) hides the game cursor, but the PAGE still gets mouse events — so simply
+   moving the mouse (or having left it somewhere over the menu) would drag the highlight off the row
+   the arrow keys had put it on, and a stray click could fire a scenario the player never aimed at.
+   Nothing here is pointing at anything, so nothing here should react to a pointer. */
+#anims-hud.keyboard .list { pointer-events: none; }
 
 /* Hover and keyboard caret are the SAME highlight: in a cursor session the mouse moves it, in a
    keyboard session the arrows do, and release fires whatever is highlighted either way.
    The highlight is `.active`, driven from JS — NOT the `:hover` pseudo-class. Releasing the key
    over no row has to mean "nothing is selected", and a CSS-only hover can't be cleared by script. */
 .row.active {
-    background: rgba(216, 166, 87, 0.18);
+    background: var(--sel);
     color: #fff;
     text-shadow: 0 0 6px var(--accent);
 }
 
-.row .label { overflow: hidden; text-overflow: ellipsis; }
+/* The star is a configure-mode affordance and takes no space outside it — a menu you're just USING
+   should not be a column of empty outlines. */
+.star { display: none; }
+
+#anims-hud.configure .star {
+    display: inline;
+    width: 1em;
+    text-align: center;
+    color: var(--dim);
+    cursor: pointer;
+}
+
+/* A folder can't be starred. Its star still occupies the column (hidden, not removed) so the keys
+   in a mixed list stay in one line. */
+#anims-hud.configure .row.menu .star { visibility: hidden; cursor: default; }
+
+#anims-hud.configure .row.starred .star { color: var(--accent); text-shadow: 0 0 6px var(--accent); }
+#anims-hud.configure .row.starrable .star:hover { color: #fff; }
+
+/* The label takes the slack, so the key and the star sit at the right edge in a straight column
+   rather than being spread apart by `space-between`. */
+.row .label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .row .key { color: var(--accent); font-weight: bold; }
 .row.nokey .key { color: var(--dim); }
 
@@ -104,3 +252,28 @@ body {
 /* Configure mode only. A hidden row still RENDERS here — struck through — because hiding is done by
    clicking it, so a row that vanished could never be clicked again to bring it back. */
 .row.hidden-pref { opacity: 0.45; font-style: italic; text-decoration: line-through; }
+
+/* Configure mode: the key is its own click target (click it, type the new one), so it has to look
+   like one. Widened so a row doesn't reflow when its key becomes the "…" prompt. */
+.row .key { min-width: 1.2em; text-align: right; }
+
+#anims-hud.configure .row .key {
+    border-bottom: 1px dashed var(--dim);
+    cursor: text;
+}
+
+#anims-hud.configure .row .key:hover { border-bottom-color: var(--accent); }
+
+/* The settings page. A setting's VALUE sits where a row's key sits, so the page reads as part of the
+   same menu rather than a form bolted onto it. Dim when off, lit when on. */
+.row.setting .value { color: var(--dim); font-weight: normal; letter-spacing: 0.5px; }
+.row.setting.on .value { color: var(--accent); font-weight: bold; }
+/* The value is a word, not a letter — don't right-align it into the key column's width. */
+.row.setting .value { min-width: 0; }
+
+/* Waiting for the keystroke. */
+.row.capturing .key {
+    color: #fff;
+    border-bottom: 1px solid var(--accent) !important;
+    text-shadow: 0 0 6px var(--accent);
+}

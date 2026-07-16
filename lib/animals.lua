@@ -46,7 +46,6 @@ local ANIMALS = {
     { id = "chicken_sleep", name = "Sleep", tag = "rest", key = "s",
       when = { isChicken = true },
       base = "amb_creatures_bird@world_chicken_sleeping",
-      exitAwait = 200,
       fidgets = {
           { id = "wiggle", key = "w", label = "Wiggle", dict = "@idle_a", anim = "idle_a" },
       },
@@ -54,7 +53,6 @@ local ANIMALS = {
     { id = "chicken_rest", name = "Rest", tag = "rest", key = "r",
       when = { isChicken = true },
       base = "amb_creatures_bird@world_chicken_resting",
-      exitAwait = 200,
       fidgets = {
           { id = "look_left", key = "z", label = "Look Left", dict = "@idle_a", anim = "idle_a" },
           { id = "look_quick", key = "q", label = "Look Around Quick", dict = "@idle_a", anim = "idle_b" },
@@ -64,7 +62,7 @@ local ANIMALS = {
     { id = "chicken_eat", name = "Eat", tag = "consume", key = "e",
       when = { isChicken = true },
       base = "amb_creatures_bird@world_chicken_eating",
-      exitAwait = 200, hunger = 5,
+      hunger = 5,
       fidgets = {
           { id = "peck_reach", key = "q", label = "Peck Reach", dict = "@idle", anim = "idle_a" },
           { id = "peck_slow", key = "w", label = "Peck Slow", dict = "@idle", anim = "idle_b" },
@@ -76,7 +74,7 @@ local ANIMALS = {
     { id = "chicken_drink", name = "Drink", tag = "consume", key = "d",
       when = { isChicken = true, isSwimming = allow },
       base = "amb_creatures_bird@world_chicken_eating",
-      exitAwait = 200, drink = true, enterNext = "drink_reach",
+      drink = true, enterNext = "drink_reach",
       fidgets = {
           { id = "drink_reach", key = "q", label = "Drink Reach", dict = "@idle", anim = "idle_a" },
           { id = "drink_slow", key = "w", label = "Drink Slow", dict = "@idle", anim = "idle_b" },
@@ -120,7 +118,6 @@ local ANIMALS = {
     { id = "coyote_howl", name = "Howl Standing", tag = "vocalize", key = "h",
       when = { isCoyote = true },
       base = "amb_creature_mammal@world_coyote_howling",
-      exitAwait = 200,
       fidgets = {
           { id = "howl_left_up", key = "a", label = "Howl Left Up", dict = "@idle", anim = "idle_a" },
           { id = "howl_up_right", key = "d", label = "Howl Up Right", dict = "@idle", anim = "idle_b" },
@@ -132,7 +129,6 @@ local ANIMALS = {
     { id = "coyote_howl_sitting", name = "Howl Sitting", tag = "vocalize", key = "z",
       when = { isCoyote = true },
       base = "amb_creature_mammal@world_coyote_howling_sitting",
-      exitAwait = 500,
       fidgets = {
           { id = "howl_forward", key = "h", label = "Howl Up Forward", dict = "@idle", anim = "idle_a" },
           { id = "glance_howl", key = "a", label = "Glance Left, Howl", dict = "@idle", anim = "idle_b" },
@@ -152,7 +148,7 @@ local ANIMALS = {
     { id = "dog_eat_ground", name = "Eat Kibble", tag = "consume", key = "e",
       when = { isDog = true },
       base = "amb_creature_mammal@world_dog_eating_ground",
-      exitAwait = 1000, hunger = 20,
+      hunger = 20,
       fidgets = {
           { id = "nibble", key = "g", label = "Nibble On Ground", dict = "@idle_a", anim = "idle_a" },
           { id = "chomp", key = "h", label = "Nibble and Chomp", dict = "@idle_a", anim = "idle_b" },
@@ -162,7 +158,7 @@ local ANIMALS = {
     { id = "dog_drinking", name = "Drink", tag = "consume", key = "d",
       when = { isDog = true },
       base = "amb_creature_mammal@world_dog_drink_ground",
-      exitAwait = 2200, drink = true,
+      drink = true,
       fidgets = {
           { id = "lap_a", key = "a", label = "Lap", dict = "@idle", anim = "idle_a" },
           { id = "lap_b", key = "s", label = "Lap Again", dict = "@idle", anim = "idle_b" },
@@ -180,7 +176,6 @@ local ANIMALS = {
     { id = "dog_sitting", name = "Sit", tag = "rest", key = "z",
       when = { isDog = true },
       base = "amb_creature_mammal@world_dog_sitting",
-      exitAwait = 600,
       fidgets = {
           { id = "yawn", key = "y", label = "Yawn", dict = "@idle", anim = "idle_a" },
           { id = "sniff", key = "s", label = "Sniff", dict = "@idle", anim = "idle_b" },
@@ -250,13 +245,11 @@ local ANIMALS = {
     { id = "wolf_sniffing_ground", name = "Sniffing Ground", tag = "environment", key = "g",
       when = { isWolf = true },
       base = "amb_creature_mammal@world_wolf_sniffing_ground",
-      exitAwait = 800,
       fidgets = {},
     },
     { id = "wolf_howling_sitting", name = "Sitting Howl", tag = "vocalize", key = "z",
       when = { isWolf = true },
       base = "amb_creature_mammal@world_wolf_howling_sitting",
-      exitAwait = 500,
       fidgets = {
           { id = "howl", key = "w", label = "Howl", dict = "@idle", anim = "idle_a" },
           { id = "look_left_howl", key = "a", label = "Look Left, Howl Right", dict = "@idle", anim = "idle_b" },
@@ -300,7 +293,7 @@ local ANIMALS = {
     { id = "wolf_mark_territory", name = "Smelling", tag = "environment", key = "s",
       when = { isWolf = true },
       base = "amb_creature_mammal@world_wolf_mark_territory",
-      exitAwait = 300, exitAnim = "exit_left",
+      exitAnim = "exit_left",
       fidgets = {
           { id = "high", key = "q", label = "High", dict = "@idle", anim = "idle_a" },
           { id = "middle", key = "a", label = "Middle", dict = "@idle", anim = "idle_b" },
@@ -347,7 +340,7 @@ for _, a in ipairs(ANIMALS) do
         exit = {
             role  = "exit",
             anims = { { dict = a.base .. "@stand_exit", anim = a.exitAnim or "exit" } },
-            await = a.exitAwait,
+            await = a.exitAwait or "auto",
         },
     }
 
@@ -422,7 +415,7 @@ da_anims.scenario("chicken_flap", {
         exit = {
             role  = "exit",
             anims = { { dict = CANTER, anim = "stop_r" } },
-            await = 50,
+            await = "auto",
         },
     },
 })
@@ -466,7 +459,7 @@ local coyoteStates = {
     exit  = {
         role  = "exit",
         anims = { { dict = COYOTE .. "@stand_exit", anim = "exit_front" } },
-        await = 1500,
+        await = "auto",
     },
 }
 

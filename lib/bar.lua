@@ -144,7 +144,7 @@ da_anims.scenario("bar_waiting", {
         exit = {
             role  = "exit",
             anims = { { dict = PRE .. "@stand_exit", anim = "exit_front" } },
-            await = 1100,
+            await = "auto",
         },
     },
 })
@@ -337,7 +337,7 @@ da_anims.scenario("bar_service", {
         exit = {
             role  = "exit",
             anims = { { dict = PRE .. "@stand_exit", anim = "exit_front" } },
-            await = 1100,
+            await = "auto",
         },
     },
 })
@@ -392,7 +392,7 @@ local function cleanGlassScenario(id, base, when)
             -- Upstream said 4500, which is the exact offset of its own last row. `await` ending the
             -- run kills the driver thread, so the rag would be racing its own cleanup to be put down.
             -- It has to outlive its last row, not tie with it.
-            await = 4700,
+            await = "auto",
         },
     }
 
@@ -475,7 +475,7 @@ local function cleanTableScenario(id, enterBase, idleBase, when)
             -- Upstream advanced the queue at 1100 while its hook thread put the rag down at 2000 —
             -- which worked only because the thread outlived the state. Here it doesn't, so the exit
             -- has to still be alive when the rag lands.
-            await = 2100,
+            await = "auto",
         },
     }
 
@@ -548,7 +548,7 @@ da_anims.scenario("bartender_lean_newspaper", {
         exit = {
             role  = "exit",
             anims = { { dict = BORED .. "@base", anim = "base", blendOut = 0.9 } },
-            await = 100,
+            await = "auto",
         },
     },
 })
@@ -592,7 +592,7 @@ da_anims.scenario("barcustomer_sober_arthur", {
         exit = {
             role  = "exit",
             anims = { { dict = ARTHUR .. "@stand_exit", anim = "exit_front", blendIn = 0.8 } },
-            await = 1800,
+            await = "auto",
         },
     },
 })
@@ -647,7 +647,7 @@ da_anims.scenario("barcustomer_sober_male_b_female", {
         exit = {
             role  = "exit",
             anims = { { dict = HANDS_ON_BAR .. "@stand_exit", anim = "exit_front", blendIn = 0.8 } },
-            await = 1100,
+            await = "auto",
         },
     },
 })

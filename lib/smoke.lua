@@ -239,7 +239,7 @@ local function cigScenario(id, cfg)
             role  = "exit",
             anims = exit.anims,
             props = exit.props,
-            await = exit.await,
+            await = exit.await or "auto",
         },
     }
 
@@ -605,7 +605,7 @@ da_anims.scenario("lean_smoke_a", {
                 { prop = "cigarette", at = 5900,
                   detach = { velocity = -1.0, settle = 5000, discard = true } },
             },
-            await = 8000,
+            await = "auto",
         },
     },
 })
@@ -900,7 +900,7 @@ local function cigarScenario(id, cfg)
                 -- Past the last row on purpose. `await` ending the run KILLS the driver thread, so an
                 -- exit that finishes before its own toss row never throws anything — it just deletes
                 -- the cigar out of your hand. Upstream's 3500 (2000 + 1500) did exactly that.
-                await = 3800,
+                await = "auto",
             },
         },
     })
@@ -1008,7 +1008,7 @@ local function pipeScenario(id, cfg)
             -- Put down, not thrown: upstream called Prop.Detach with no data at all, which dropped
             -- it where it stood and deleted it once it stopped moving.
             props = { { prop = "pipe", at = 5900, detach = { discard = true } } },
-            await = 6000,
+            await = "auto",
         },
     }
 

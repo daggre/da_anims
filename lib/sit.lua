@@ -68,7 +68,7 @@ da_anims.scenario("world_human_sit_ground_legoutkneeup", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front", blendIn = 1.0 } },
-            await = 4000,
+            await = "auto",
         },
     },
 })
@@ -126,7 +126,7 @@ da_anims.scenario("world_human_sit_ground_figurefour", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front", blendIn = 1.0 } },
-            await = 4000,
+            await = "auto",
         },
     },
 })
@@ -174,7 +174,7 @@ da_anims.scenario("world_human_sit_ground_crisscross", {
             role  = "exit",
             anims = { { dict = "amb_rest_sit@world_human_sit_ground@male_c@stand_exit",
                         anim = "exit_front", blendIn = 1.0 } },
-            await = 4000,
+            await = "auto",
         },
     },
 })
@@ -210,7 +210,7 @@ da_anims.scenario("sit_hopeless", {
         exit = {
             role  = "exit",
             anims = { { dict = "@exit", anim = "exit" } },
-            await = 8000,
+            await = "auto",
         },
     },
 })
@@ -244,7 +244,7 @@ da_anims.scenario("sit_angry", {
         exit = {
             role  = "exit",
             anims = { { dict = "@exit", anim = "exit" } },
-            await = 6000,
+            await = "auto",
         },
     },
 })
@@ -286,7 +286,7 @@ da_anims.scenario("sit_exhausted", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 5300,
+            await = "auto",
         },
     },
 })
@@ -311,20 +311,20 @@ local function plainSit(id, name, key, dict, enterAnim, exitAwait)
             exit = {
                 role  = "exit",
                 anims = { { dict = "@stand_exit", anim = "exit_front" } },
-                await = exitAwait,
+                await = exitAwait or "auto",
             },
         },
     })
 end
 
 plainSit("sit_legs_straight", "Legs Straight", "w",
-         "amb_generic@world_human_generic_sit_ground@legs_down@female_a", "enter_back_rf", 3800)
+         "amb_generic@world_human_generic_sit_ground@legs_down@female_a", "enter_back_rf")
 plainSit("sit_legs_bent_front", "Legs Bent Front", "s",
-         "amb_generic@world_human_generic_sit_ground@legs_up@female_a", "enter_back_rf", 3800)
+         "amb_generic@world_human_generic_sit_ground@legs_up@female_a", "enter_back_rf")
 plainSit("sit_right_leg_under", "Right Leg Under", "r",
-         "amb_generic@world_human_generic_sit_ground@lf_fwd@male_a", "enter_back_rf", 3500)
+         "amb_generic@world_human_generic_sit_ground@lf_fwd@male_a", "enter_back_rf")
 plainSit("sit_left_leg_under", "Left Leg Under", "q",
-         "amb_generic@world_human_generic_sit_ground@rf_fwd@male_a", "enter_front_rf", 3500)
+         "amb_generic@world_human_generic_sit_ground@rf_fwd@male_a", "enter_front_rf")
 
 da_anims.scenario("sit_crate_clean_boots", {
     name = "Clean Boots",
@@ -363,7 +363,7 @@ da_anims.scenario("sit_crate_clean_boots", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 5500,
+            await = "auto",
         },
     },
 })
@@ -387,7 +387,7 @@ da_anims.scenario("kneel_attend_injured", {
         exit = {
             role  = "exit",
             anims = { { anim = "exit_native_female" } },
-            await = 3800,
+            await = "auto",
         },
     },
 })
@@ -419,7 +419,7 @@ local function readBook(id, name, key, dict, exitDict)
             role  = "exit",
             anims = { { dict = exitDict, anim = "exit_front" } },
             props = { { prop = "book", at = 1500, discard = true } },
-            await = 2500,
+            await = "auto",
         },
     }
 
@@ -521,7 +521,7 @@ da_anims.scenario("sit_read_news", {
                   anim = "exit_front_newspaper" },
                 { prop = "newspaper", at = 4200, discard = true },
             },
-            await = 4500,
+            await = "auto",
         },
     },
 })

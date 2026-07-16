@@ -197,7 +197,7 @@ da_anims.scenario("banjo", {
             role  = "exit",
             anims = { { dict = PUTDOWN .. "@stand_exit", anim = "exit_front" } },
             props = { { prop = "banjo", at = 0, discard = true } },
-            await = 600,
+            await = "auto",
         },
     },
 })
@@ -273,7 +273,7 @@ local sitStates = {
                   flag = Flag.MoveHighLoop, hold = 3000 },
             },
             props = { { prop = "banjo", at = 4400, discard = true } },
-            await = 4600,
+            await = "auto",
         },
 }
 
@@ -340,7 +340,7 @@ local standStates = {
         role  = "exit",
         anims = { { dict = PUTDOWN .. "@stand_exit", anim = "exit_front" } },
         props = { { prop = "banjo", at = 0, discard = true } },
-        await = 600,
+        await = "auto",
     },
 }
 

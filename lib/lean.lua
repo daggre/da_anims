@@ -101,7 +101,7 @@ da_anims.scenario("lean_railing_male_a", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 2300,
+            await = "auto",
         },
     },
 })
@@ -159,7 +159,7 @@ da_anims.scenario("lean_railing_male_b", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 4200,
+            await = "auto",
         },
     },
 })
@@ -200,7 +200,7 @@ da_anims.scenario("lean_railing_male_c", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 1800,
+            await = "auto",
         },
     },
 })
@@ -240,7 +240,7 @@ da_anims.scenario("lean_railing_male_d", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 1700,
+            await = "auto",
         },
     },
 })
@@ -292,7 +292,7 @@ da_anims.scenario("lean_railing_female_a", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 1500,
+            await = "auto",
         },
     },
 })
@@ -348,7 +348,7 @@ da_anims.scenario("lean_railing_female_b", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_left" } },
-            await = 2700,
+            await = "auto",
         },
     },
 })
@@ -435,7 +435,7 @@ da_anims.scenario("lean_barrel_newspaper", {
                   when = { isMale = false } },
                 { prop = "newspaper", at = 2800, discard = true },
             },
-            await = 2500,
+            await = "auto",
         },
     },
 })
@@ -479,7 +479,7 @@ da_anims.scenario("lean_counter_browse", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 1500,
+            await = "auto",
         },
     },
 })
@@ -529,7 +529,7 @@ da_anims.scenario("lean_wall_male_a", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 3000,
+            await = "auto",
         },
     },
 })
@@ -567,7 +567,7 @@ da_anims.scenario("lean_wall_male_b", {
         exit = {
             role  = "exit",
             anims = { { dict = "@walk_exit", anim = "exit_frontleft" } },
-            await = 200,
+            await = "auto",
         },
     },
 })
@@ -614,7 +614,7 @@ da_anims.scenario("lean_wall_male_c", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 800,
+            await = "auto",
         },
     },
 })
@@ -664,7 +664,7 @@ da_anims.scenario("lean_wall_male_d", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 300,
+            await = "auto",
         },
     },
 })
@@ -712,7 +712,7 @@ da_anims.scenario("lean_wall_female_a", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 2200,
+            await = "auto",
         },
     },
 })
@@ -749,7 +749,7 @@ da_anims.scenario("lean_wall_female_b", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 2400,
+            await = "auto",
         },
     },
 })
@@ -802,7 +802,7 @@ da_anims.scenario("lean_wall_whittle", {
                 { prop = "knife", at = 1800, discard = true },
                 { prop = "stick", at = 4300, discard = true },
             },
-            await = 4300,
+            await = "auto",
         },
     },
 })
@@ -853,7 +853,7 @@ da_anims.scenario("lean_table_sharpen_knife", {
                 { prop = "knife", at = 4200, discard = true },
                 { prop = "stone", at = 5100, discard = true },
             },
-            await = 5200,
+            await = "auto",
         },
     },
 })
@@ -897,7 +897,7 @@ da_anims.scenario("lean_post_female_a", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 1000,
+            await = "auto",
         },
     },
 })
@@ -940,7 +940,7 @@ da_anims.scenario("lean_post_male_a", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 800,
+            await = "auto",
         },
     },
 })
@@ -982,7 +982,7 @@ da_anims.scenario("lean_post_male_b", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 1000,
+            await = "auto",
         },
     },
 })
@@ -1024,7 +1024,7 @@ da_anims.scenario("lean_post_right_female_a", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 1000,
+            await = "auto",
         },
     },
 })
@@ -1066,7 +1066,7 @@ da_anims.scenario("lean_post_right_male_a", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 800,
+            await = "auto",
         },
     },
 })
@@ -1108,7 +1108,7 @@ da_anims.scenario("lean_post_right_male_b", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 1000,
+            await = "auto",
         },
     },
 })
@@ -1168,7 +1168,7 @@ da_anims.scenario("lean_wall_check_pistol", {
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front" } },
-            await = 4200,
+            await = "auto",
         },
     },
 })

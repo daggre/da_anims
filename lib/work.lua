@@ -113,7 +113,7 @@ da_anims.scenario("write_notebook", {
                 { prop = "ledger", at = 2700, attach = "Ledger.FemaleGrab", when = { isMale = false } },
                 { prop = "ledger", at = 4000, discard = true },
             },
-            await = 4200,
+            await = "auto",
         },
     },
 })
@@ -175,7 +175,7 @@ da_anims.scenario("WorldHumanClipboard", {
                 { prop = "clipboard", at = 2500, discard = true },
                 { prop = "nubpencil", at = 2500, discard = true },
             },
-            await = 2600,
+            await = "auto",
         },
     },
 })

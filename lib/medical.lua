@@ -53,7 +53,7 @@ da_anims.scenario("medical_bandage", {
         exit = {
             role  = "exit",
             anims = { { dict = TEND .. "@stand_exit", anim = "exit_front", blendIn = 0.6 } },
-            await = 3800,
+            await = "auto",
         },
     },
 })
@@ -110,7 +110,7 @@ local function injuredLimb(id, name, key, dict, move)
             exit = {
                 role  = "exit",
                 anims = { { anim = "idle", flag = move and Flag.Move or nil } },
-                await = 100,
+                await = "auto",
             },
         },
     })
@@ -163,7 +163,7 @@ local function injuredLeg(id, name, key, dict, opts)
         exit = {
             role  = "exit",
             anims = { { anim = "idle", flag = move and Flag.Move or nil } },
-            await = 100,
+            await = "auto",
         },
     }
 
@@ -224,7 +224,7 @@ da_anims.scenario("injured_leg_sit", {
         exit = {
             role  = "exit",
             anims = standUp(),
-            await = 3800,
+            await = "auto",
         },
     },
 })
@@ -276,7 +276,7 @@ da_anims.scenario("injured_writhe", {
             role  = "exit",
             anims = { { dict = "amb_rest@world_human_sleep_ground@pillow@female_a@stand_exit",
                         anim = "exit_right", blendIn = 0.3 } },
-            await = 8000,
+            await = "auto",
         },
     },
 })

@@ -42,7 +42,48 @@ local currentTrie    = ROOT
 
 -- Stored in da_lib kvp, client-side: no framework dependency and no round-trip. The honest
 -- trade-off is that prefs are PER-MACHINE — a different PC gets defaults.
-local prefs = { hidden = {}, keys = {}, hiddenTags = {} }
+--
+-- Four overlays, two per kind: what the player HID, and what they REKEYED. Tags are tracked apart
+-- from scenarios because a tag id and a scenario id share no namespace — `smoke` is a folder and
+-- `smoke_pipe_e` is a scenario, and nothing stops a future tag from colliding with a scenario name.
+-- The player's SETTINGS, as opposed to their per-row overlay. These change how the menu behaves
+-- rather than what's in it, which is why they live in their own table and get their own page.
+-- Defaults are the shipped behaviour, so an empty prefs blob and a fresh install agree.
+local DEFAULT_SETTINGS = {
+    hints     = true,    -- the advice line under the list
+    swapPress = false,   -- false: tap = keyboard, hold = cursor. true: the other way round.
+    -- OFF means X has only ONE gesture: hold it as long as you like, and whatever you release it is
+    -- the tap menu. For a player who never wants the other menu, the 150ms window is nothing but a
+    -- way to open the wrong one by holding the key a beat too long.
+    longPress = true,
+    theme     = "desert",
+    size      = "small",
+}
+
+-- The settings that aren't booleans, and the values each will accept. Validated HERE and not only in
+-- the UI: a bad value would otherwise persist to kvp and greet the player on every reconnect, with
+-- no way back except working out how to reset their prefs.
+local ENUMS = {
+    theme = { desert = true, snow = true, forest = true, lake = true, blood = true },
+    size  = { small = true, medium = true, large = true, huge = true },
+}
+
+-- Favourites are an ORDERED LIST, not a set. The order is what the auto-assigned 1-9 keys are
+-- assigned FROM, so "the third thing I starred" has to survive a reload — a set would lose that.
+--
+-- `favKeys` is a SEPARATE key namespace from `keys`. The same scenario appears in two folders now
+-- (its home tag and Favorites), and a rekey in one must not follow it into the other: `stand_badass`
+-- on "2" in Favorites should still be on "b" under Stand.
+local FAV_TAG = "favorites"
+
+local function emptyPrefs()
+    local s = {}
+    for k, v in pairs(DEFAULT_SETTINGS) do s[k] = v end
+    return { hidden = {}, keys = {}, hiddenTags = {}, tagKeys = {},
+             favorites = {}, favKeys = {}, settings = s }
+end
+
+local prefs = emptyPrefs()
 
 local function loadPrefs()
     local saved = kvp.decode(PREF_KEY)
@@ -50,37 +91,200 @@ local function loadPrefs()
     prefs.hidden     = saved.hidden     or {}
     prefs.keys       = saved.keys       or {}
     prefs.hiddenTags = saved.hiddenTags or {}
+    prefs.tagKeys    = saved.tagKeys    or {}
+    prefs.favorites  = saved.favorites  or {}
+    prefs.favKeys    = saved.favKeys    or {}
+    prefs.pos        = saved.pos        or nil
 
-    -- Pruned on load: a pref for a scenario that no longer exists is dropped, so RENAMING a
-    -- scenario orphans the pref instead of silently hiding the wrong thing.
+    -- Rebuilt rather than filtered in place: dropping from the middle of a list while iterating it
+    -- is how you skip an element. A favourite whose scenario is gone takes its key with it, and the
+    -- ones after it slide up a digit — which is the correct answer, not a hole at "3".
+    local live = {}
+    for _, id in ipairs(prefs.favorites) do
+        if Core.get(id) then live[#live + 1] = id end
+    end
+    prefs.favorites = live
+
+    for id in pairs(prefs.favKeys) do
+        if not Core.get(id) then prefs.favKeys[id] = nil end
+    end
+
+    -- Merged over the defaults rather than replacing them, so a settings blob saved before a new
+    -- setting existed doesn't leave that setting nil.
+    for k, v in pairs((saved.settings or {})) do
+        if DEFAULT_SETTINGS[k] ~= nil then prefs.settings[k] = v end
+    end
+
+    -- Pruned on load: a pref for a scenario (or tag) that no longer exists is dropped, so RENAMING
+    -- one orphans the pref instead of silently hiding the wrong thing.
     for id in pairs(prefs.hidden) do
         if not Core.get(id) then prefs.hidden[id] = nil end
     end
     for id in pairs(prefs.keys) do
         if not Core.get(id) then prefs.keys[id] = nil end
     end
+    for tag in pairs(prefs.hiddenTags) do
+        if not Core.tags[tag] then prefs.hiddenTags[tag] = nil end
+    end
+    for tag in pairs(prefs.tagKeys) do
+        if not Core.tags[tag] then prefs.tagKeys[tag] = nil end
+    end
 end
 
 local function savePrefs() kvp.encode(PREF_KEY, prefs) end
 
 Menu.resetPrefs = function()
-    prefs = { hidden = {}, keys = {}, hiddenTags = {} }
+    prefs = emptyPrefs()
     savePrefs()
     log.info("anims: menu preferences reset")
 end
 
-Menu.hide   = function(id, on) prefs.hidden[id] = on and true or nil savePrefs() end
-Menu.rekey  = function(id, key) prefs.keys[id] = key savePrefs() end
-Menu.hideTag = function(tag, on) prefs.hiddenTags[tag] = on and true or nil savePrefs() end
-Menu.prefs  = function() return prefs end
+-- A nil key REMOVES the override, dropping the row back to whatever its config asked for. That's
+-- the "undo" — there's no separate "clear", because a row with no key at all is already what you
+-- get when the config didn't give it one.
+Menu.hide     = function(id, on)   prefs.hidden[id] = on and true or nil        savePrefs() end
+Menu.rekey    = function(id, key)  prefs.keys[id] = key                         savePrefs() end
+Menu.hideTag  = function(tag, on)  prefs.hiddenTags[tag] = on and true or nil   savePrefs() end
+Menu.rekeyTag = function(tag, key) prefs.tagKeys[tag] = key                      savePrefs() end
+Menu.rekeyFav = function(id, key) prefs.favKeys[id] = key                        savePrefs() end
+Menu.prefs    = function() return prefs end
+
+-- Where the player dragged the menu to, as FRACTIONS of the viewport (x from the left edge, y from
+-- the bottom) — not pixels, or moving to a different resolution would fling the menu off-screen.
+--
+-- Absent means "wherever the stylesheet says", which is how it stays a default rather than a value
+-- copied into prefs on first run.
+Menu.setPos = function(x, y)
+    if type(x) ~= "number" or type(y) ~= "number" then return end
+    -- The UI clamps to the screen as it drags; this is just a guard against a nonsense payload.
+    if x < 0 or x > 1 or y < 0 or y > 1 then
+        log.warn(("anims: menu position out of range (%s, %s)"):format(x, y))
+        return
+    end
+    prefs.pos = { x = x, y = y }
+    savePrefs()
+end
+
+Menu.resetPos = function()
+    prefs.pos = nil
+    savePrefs()
+    log.info("anims: menu position reset")
+end
+
+Menu.isFavorite = function(id)
+    for _, fav in ipairs(prefs.favorites) do
+        if fav == id then return true end
+    end
+    return false
+end
+
+-- Starring APPENDS, so the auto-key a favourite gets is the next free digit and the ones already
+-- there keep theirs. Unstarring drops its explicit key too — keeping it would mean a scenario you
+-- re-star later silently reappears on an old key you've long forgotten setting.
+Menu.favorite = function(id, on)
+    if not Core.get(id) then return end
+
+    for i, fav in ipairs(prefs.favorites) do
+        if fav == id then
+            if not on then
+                table.remove(prefs.favorites, i)
+                prefs.favKeys[id] = nil
+                savePrefs()
+            end
+            return
+        end
+    end
+
+    if on then
+        prefs.favorites[#prefs.favorites + 1] = id
+        savePrefs()
+    end
+end
+
+-- Unknown names, wrong types and unknown themes are all REJECTED rather than stored. The settings
+-- page is the only caller, so anything else arriving here is a bug — and a bad value persisted to
+-- kvp outlives the bug, greeting the player again on every reconnect.
+Menu.setting = function(name, value)
+    local default = DEFAULT_SETTINGS[name]
+    if default == nil then
+        log.warn("anims: unknown menu setting '" .. tostring(name) .. "'")
+        return
+    end
+    if type(value) ~= type(default) then
+        log.warn(("anims: setting '%s' wants a %s, got %s"):format(name, type(default), type(value)))
+        return
+    end
+    if ENUMS[name] and not ENUMS[name][value] then
+        log.warn(("anims: '%s' is not a valid %s"):format(tostring(value), name))
+        return
+    end
+
+    prefs.settings[name] = value
+    savePrefs()
+end
 
 -- ===================== the root tree =====================
+
+-- Which keys the PLAYER has claimed, per menu: parent node -> key -> the row that owns it.
+--
+-- This has to be worked out before anything is added to the trie, because the row that LOSES a key
+-- is often added before the row that wins it. da_trie hard-errors on a duplicate key and rejects the
+-- later row — correct for a config bug, wrong for a player's rekey, which must never be able to
+-- error. So the loser is stripped of its key here, before the trie ever sees a collision.
+--
+-- Losing a key is not losing the row: an unkeyed row still renders, still arrows to, still clicks.
+local function claimedKeys()
+    local claims = {}
+
+    local function claim(parent, key, owner)
+        if not key then return end
+        claims[parent] = claims[parent] or {}
+        if claims[parent][key] and claims[parent][key] ~= owner then
+            -- Two of the player's OWN rekeys colliding. First one wins; the second is a pref they
+            -- can only have set by rekeying twice, so say so rather than silently dropping it.
+            log.warn(("anims: '%s' and '%s' are both rekeyed to '%s' in the same menu — '%s' keeps it")
+                :format(claims[parent][key], owner, key, claims[parent][key]))
+            return
+        end
+        claims[parent][key] = owner
+    end
+
+    for tag, key in pairs(prefs.tagKeys) do
+        local cfg = Core.tags[tag]
+        claim(cfg and cfg.parent or ROOT, key, tag)
+    end
+
+    for id, key in pairs(prefs.keys) do
+        local s = Core.get(id)
+        -- A scenario can be placed in more than one folder, and the rekey follows it into each.
+        for tag in pairs((s and s.menu) or {}) do
+            claim(tag == "root" and ROOT or tag, key, id)
+        end
+    end
+
+    return claims
+end
 
 -- Rebuilt from the registry each open, so a condition change (or a pref change) is reflected
 -- without any cache to invalidate.
 Menu.build = function()
     da_trie.clear(ROOT)
     da_trie.addRoot(ROOT, ROOT_LABEL)
+
+    local claims = claimedKeys()
+
+    -- The key a row actually gets: its rekey if it has one, its config key if nobody took it, and
+    -- no key at all if a player claimed it for something else.
+    local function keyFor(parent, name, prefKey, cfgKey)
+        if prefKey then return prefKey end
+        local owner = claims[parent] and claims[parent][cfgKey]
+        if owner and owner ~= name then
+            log.debug(("anims: '%s' loses key '%s' to the player's rekey of '%s' — cursor only")
+                :format(name, cfgKey, owner))
+            return nil
+        end
+        return cfgKey
+    end
 
     local built = {}   -- tag -> true, once its folder (and its parents') exist in this build
 
@@ -107,7 +311,7 @@ Menu.build = function()
             parent = cfg.parent
         end
 
-        da_trie.add(parent, tag, cfg.key,
+        da_trie.add(parent, tag, keyFor(parent, tag, prefs.tagKeys[tag], cfg.key),
             cfg.when and function() return Core.condition.check(Core.condition.gate(cfg.when)) end or nil,
             cfg.label or tag)
         built[tag] = true
@@ -119,13 +323,14 @@ Menu.build = function()
 
         -- `menu = { stand = { key = "t" } }` — the tag names the folder, the key is the leaf's.
         local placement = s.menu
-        local isTest = id:sub(1, 6) == "_test_"
+        -- Neither da_test's fixtures nor the anim editor's scratch scenario (re-registered on every
+        -- edit) is content, and neither belongs on a player's menu.
+        local isScratch = id:sub(1, 6) == "_test_" or id:sub(1, 6) == "_edit_"
 
-        if placement and not isTest and (configure or not prefs.hidden[id]) then
+        if placement and not isScratch and (configure or not prefs.hidden[id]) then
             for tag, opt in pairs(placement) do
-                -- A player's rekey WINS over the config key. It can't hard-error: the displaced
-                -- scenario simply loses its key and stays reachable by cursor.
-                local key = prefs.keys[id] or opt.key
+                local parent = (tag == "root") and ROOT or tag
+                local key = keyFor(parent, id, prefs.keys[id], opt.key)
                 local play = function() Core.queue.play(id) end
                 -- The condition gates the MENU. It's a warm cache read (ctime 250ms) — pressing X
                 -- evicted and refetched, so the whole build is one sweep.
@@ -139,6 +344,46 @@ Menu.build = function()
                     da_trie.addOpt(tag, id, key, play, when, s.name)
                 end
             end
+        end
+    end
+
+    -- ===== the player's own folder =====
+    --
+    -- Filled last, and from the FAVOURITES OVERLAY rather than from any config: no scenario declares
+    -- itself into this folder, the player puts it there. It's declared in the tag tree like any
+    -- other, so hiding and rekeying the folder itself come for free — and when it's empty, da_trie's
+    -- pruning drops it, so a player who has starred nothing never sees it.
+    --
+    -- Keys are the position in the list, 1-9, so starring something gives it a key without asking.
+    -- Past nine, a favourite is still there and still clickable, just without one — nine is what a
+    -- number row holds, and silently wrapping to a letter would be a mystery keybind.
+    -- Explicit rekeys claim their key first, in list order, so the auto-assign below can route
+    -- around them. Two favourites rekeyed to the SAME key is the one collision the player can
+    -- create here: first in the list keeps it, the other falls back to an auto key rather than
+    -- hitting da_trie's duplicate check and being dropped from the menu.
+    local owner = {}
+    for _, id in ipairs(prefs.favorites) do
+        local k = prefs.favKeys[id]
+        if k and not owner[k] then owner[k] = id end
+    end
+
+    local nextDigit = 1
+    local function autoKey(id)
+        while nextDigit <= 9 and owner[tostring(nextDigit)] do nextDigit = nextDigit + 1 end
+        if nextDigit > 9 then return nil end   -- past nine: no key, still clickable
+        local k = tostring(nextDigit)
+        owner[k] = id
+        return k
+    end
+
+    for _, id in ipairs(prefs.favorites) do
+        local s = Core.get(id)
+        if s and (configure or not prefs.hidden[id]) and ensureTag(FAV_TAG) then
+            local pref = prefs.favKeys[id]
+            local key  = (pref and owner[pref] == id) and pref or autoKey(id)
+            local when = s.when and function() return Core.condition.check(s.when) end or nil
+
+            da_trie.addOpt(FAV_TAG, id, key, function() Core.queue.play(id) end, when, s.name)
         end
     end
 end
@@ -228,19 +473,41 @@ end
 
 -- ===================== open / close =====================
 
--- Where the cursor lands when a cursor session opens.
+-- Where the cursor lands when a cursor session opens: just under the menu's BOTTOM edge, hovering
+-- nothing, with the whole list above it.
 --
--- It has to be the MENU's corner of the screen, not the middle of it — but the menu's top edge
--- depends on how many rows it has, and the only thing that knows that is the page, after layout. So
--- this is just a coarse "over by the menu" so the pointer doesn't flash across the screen; the UI
--- measures the real spot and posts `anims_cursor` back on the same frame it renders.
-local CURSOR_PARK = { x = 0.82, y = 0.62 }
+-- The bottom is the only edge that doesn't move. The menu is anchored bottom-left (`--anchor-left`,
+-- `--anchor-bottom` in style.css) and grows UPWARD as it gains rows, so its top edge lands somewhere
+-- different for every folder — which is why this used to be measured by the page after layout and
+-- posted back. That worked, but you saw it work: the pointer appeared, then jumped.
+--
+-- Anchored to the bottom instead, the spot is a constant and can be set BEFORE the menu is drawn. No
+-- measure, no round-trip, no jump — and the same spot every single time, which is the thing muscle
+-- memory actually wants.
+--
+-- DEFAULT_POS mirrors the two CSS anchors (--anchor-left, --anchor-bottom) and must be kept in step
+-- with them. Once the player drags the menu somewhere, `prefs.pos` replaces it and the cursor
+-- follows — a park point bolted to the old corner would be worse than none.
+local DEFAULT_POS = { x = 0.66, y = 0.12 }
+
+local function cursorPark()
+    local p = prefs.pos or DEFAULT_POS
+    -- Just inside the left edge, and just BELOW the bottom one. Below, not inside: with hints off
+    -- the last row sits ~10px from the bottom, and parking on a row would arm it.
+    local x = math.min(math.max(p.x + 0.02, 0.0), 1.0)
+    local y = math.min(math.max((1.0 - p.y) + 0.02, 0.0), 1.0)
+    return x, y
+end
 
 local function applyFocus()
     if openWithCursor then
         SetNuiFocus(true, true)
-        SetNuiFocusKeepInput(true)
-        SetCursorLocation(CURSOR_PARK.x, CURSOR_PARK.y)
+        -- keepInput lets the game keep reading input underneath, which the plain cursor session
+        -- needs (it opens on a HELD key and DisableAllControlActions eats the release). Configure
+        -- is not a hold — it's a sit-down session where you TYPE the key you want a row to have, and
+        -- those keystrokes must not also reach the game.
+        SetNuiFocusKeepInput(not configure)
+        SetCursorLocation(cursorPark())
     else
         SetNuiFocus(true, false)
         SetNuiFocusKeepInput(false)
@@ -274,7 +541,35 @@ Menu.send = function(fresh)
         -- mark and the map is dead weight.
         hidden    = configure and prefs.hidden or nil,
         hiddenTags = configure and prefs.hiddenTags or nil,
+        -- The star next to each row in configure mode. A SET, not the ordered list — the UI only
+        -- needs to know whether a row is starred, and the order is the build's business.
+        favorites = configure and (function()
+            local set = {}
+            for _, id in ipairs(prefs.favorites) do set[id] = true end
+            return set
+        end)() or nil,
+        -- Sent on EVERY open, not just configure: `hints` changes how the normal menu draws, and
+        -- `pos` is where the menu IS.
+        settings  = prefs.settings,
+        pos       = prefs.pos,
     })
+end
+
+-- A cursor session keeps the game reading input underneath (keepInput), so it has to swallow that
+-- input itself for as long as the menu is up. Two things depend on it: the menu may have opened on a
+-- HELD X, whose release must not reach the game (X is INPUT_SWITCH_SHOULDER), and the mouse the
+-- player is aiming at rows with would otherwise also be swinging the camera.
+--
+-- It hangs off the MODE, not off the keybind, so it covers every way in — tap, hold, or `/anims
+-- menu --cursor` — rather than only the gesture that happened to start it. Which gesture that is
+-- became a SETTING (`swapPress`), so the keybind is the wrong place to know about it.
+local function runCursorSession()
+    Citizen.CreateThread(function()
+        while da_mode.isActive(MODE) do
+            DisableAllControlActions(0)
+            Citizen.Wait(0)
+        end
+    end)
 end
 
 da_mode.register({
@@ -283,6 +578,8 @@ da_mode.register({
     disableGame = true,
     onActivate  = function()
         applyFocus()
+        -- Configure sets keepInput(false), so the game is already deaf and there's nothing to eat.
+        if openWithCursor and not configure then runCursorSession() end
         Menu.send(true)
     end,
     onDeactivate = function()
@@ -311,18 +608,30 @@ da_ui.events({
 
     ["anims_close"] = function() Menu.close() end,
 
-    -- The UI measured the rendered menu and is telling us where to park the pointer: just above the
-    -- first row, hovering nothing. Only a cursor session has a pointer to place.
-    ["anims_cursor"] = function(d)
-        if not openWithCursor or not d.x or not d.y then return end
-        -- +0.0: Lua 5.4 keeps 0 and 1 as INTEGERS, and the native wants floats.
-        SetCursorLocation(d.x + 0.0, d.y + 0.0)
+    -- Configure mode affordances. Each one writes a pref, REBUILDS (the overlay is applied during
+    -- the build, so a rekey that displaces another row only shows up once the tree is rebuilt), and
+    -- re-renders. `key = nil` on a rekey means "drop my override", not "no key".
+    ["anims_hide"]    = function(d) Menu.hide(d.id, d.on)      Menu.build() Menu.send(false) end,
+    ["anims_hideTag"] = function(d) Menu.hideTag(d.tag, d.on)  Menu.build() Menu.send(false) end,
+    -- A rekey means "this key, in THIS folder". The same scenario sits in its home tag and in
+    -- Favorites, and giving it "2" in Favorites must not move it to "2" under Stand — so which menu
+    -- the row was rekeyed from decides which namespace the key lands in.
+    ["anims_rekey"] = function(d)
+        if d.menu == FAV_TAG then Menu.rekeyFav(d.id, d.key) else Menu.rekey(d.id, d.key) end
+        Menu.build() Menu.send(false)
     end,
+    ["anims_rekeyTag"]= function(d) Menu.rekeyTag(d.tag, d.key) Menu.build() Menu.send(false) end,
 
-    -- Configure mode affordances.
-    ["anims_hide"]  = function(d) Menu.hide(d.id, d.on) Menu.build() Menu.send(false) end,
-    ["anims_rekey"] = function(d) Menu.rekey(d.id, d.key) Menu.build() Menu.send(false) end,
-    ["anims_hideTag"] = function(d) Menu.hideTag(d.tag, d.on) Menu.build() Menu.send(false) end,
+    ["anims_favorite"] = function(d) Menu.favorite(d.id, d.on) Menu.build() Menu.send(false) end,
+
+    -- The settings page. No rebuild: a setting changes how the menu BEHAVES, not what's in it.
+    ["anims_setting"] = function(d) Menu.setting(d.name, d.value) Menu.send(false) end,
+
+    -- Dragged to a new home, or right-clicked back to the default one. No re-send either way: the
+    -- page has already moved itself, and echoing the position back would only fight the drag.
+    ["anims_pos"] = function(d)
+        if d.reset then Menu.resetPos() else Menu.setPos(d.x, d.y) end
+    end,
 })
 
 -- ===================== input =====================
@@ -334,9 +643,8 @@ da_ui.events({
 -- itself. A map carrying neither pressed/justPressed/released/justReleased is rejected outright.
 --
 -- `modifiers` is a map of modifier -> REQUIRED STATE, and an absent modifier is UNCONSTRAINED, not
--- "must be up". So the binding spells out `alt = false`: ALT is da_xinteracts' key (it long-presses
--- LALT to raise the interact dots), and without the constraint an ALT hold meant to reach the
--- interacts would open the anims menu underneath them.
+-- "must be up". So the binding spells out `alt = false`: without it, the ALT+X configure binding
+-- below would fire this one too.
 --
 -- Both gestures hang off ONE justPressed. trackShortPress fires on release inside the window,
 -- trackLongPress fires when the window elapses with the key still down — so a press resolves to
@@ -344,36 +652,51 @@ da_ui.events({
 local MENU_KEY = "x"
 local PRESS_MS = 150
 
--- The hold OPENS the cursor menu; it does not hold it open. Releasing X leaves the menu up and you
--- CLICK what you want — release-to-fire made every glance at the menu a commitment, and the only
--- way to back out was to find a patch of screen with no row under it.
+-- Which gesture opens which menu. Read at PRESS time, not at bind time, so flipping a setting takes
+-- effect on the next press rather than the next restart.
+local function cursorOnTap()  return prefs.settings.swapPress == true end
+local function cursorOnHold() return not cursorOnTap() end
+
+-- Long press OFF: X has one gesture and no deadline. Hold it as long as you like; the menu opens
+-- when you LET GO, and it's always the tap menu.
 --
--- So the session just suppresses game input for as long as the menu is up. The player is holding X
--- when it opens and will let go a moment later, and that release must not reach the game (X is
--- INPUT_SWITCH_SHOULDER) — DisableAllControlActions eats it. Escape or a click off the menu closes.
-local function runCursorSession()
+-- da_control.trackShortPress can't express this — it gives up once its window elapses, which is the
+-- whole point of it. Here there is no window, so the release is waited for directly. isPressed reads
+-- the disabled control state too, so a key held while some other mode suppresses input is still seen.
+local function openOnRelease()
     Citizen.CreateThread(function()
-        while da_mode.isActive(MODE) do
-            DisableAllControlActions(0)
-            Citizen.Wait(0)
-        end
+        while da_control.isPressed({ MENU_KEY })[MENU_KEY] do Citizen.Wait(0) end
+        Menu.open({ cursor = cursorOnTap() })
     end)
 end
 
 local function bindKeys()
+    -- Which gesture is the keyboard menu and which the cursor menu is the `swapPress` setting, and
+    -- whether there are two gestures at all is `longPress`. The code here doesn't decide either — it
+    -- asks, on every press.
     da_mode.addGameKey(MENU_KEY, {
         modifiers   = { alt = false },
         justPressed = function()
-            -- Tap: keyboard menu. Keys select, arrows move, Enter fires, Escape closes.
+            if not prefs.settings.longPress then return openOnRelease() end
+
             da_control.trackShortPress(MENU_KEY, function()
-                Menu.open({ cursor = false })
+                Menu.open({ cursor = cursorOnTap() })
             end, PRESS_MS)
 
-            -- Hold: cursor menu. Hover moves the highlight, releasing X fires what's under it.
             da_control.trackLongPress(MENU_KEY, function()
-                Menu.open({ cursor = true })
-                runCursorSession()
+                Menu.open({ cursor = cursorOnHold() })
             end, PRESS_MS)
+        end,
+    })
+
+    -- ALT + X: the same menu in CONFIGURE mode — star a row, hide it, retype its key, open Settings.
+    -- A TAP, not a hold: ALT+X is already a deliberate two-key chord, and nothing else is bound to
+    -- it, so there's no second gesture for a hold to disambiguate from. Always a cursor session
+    -- regardless of swapPress — configure is click-driven by nature.
+    da_mode.addGameKey(MENU_KEY, {
+        modifiers   = { alt = true },
+        justPressed = function()
+            Menu.open({ cursor = true, configure = true })
         end,
     })
 end

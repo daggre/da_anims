@@ -10,8 +10,19 @@ local ROLES = { enter = true, idle = true, fidget = true, transition = true, exi
 -- Fields `defaults` can supply and any row may override.
 local ROW_DEFAULTS = { "flag", "ikFlags", "taskFilter", "blendIn", "blendOut", "rate" }
 
+-- Where the validator's messages go. Normally nowhere but the console — that's every registration
+-- at boot. The anim editor re-registers a config through this same validator on every edit and has
+-- to SHOW what it said, and the console is not reachable from the UI, so a caller can ask for the
+-- messages by setting a sink (Core.registerCollecting, below).
+local sink = nil
+
+local function fail(msg)
+    if sink then sink[#sink + 1] = msg end
+    log.error(msg)
+end
+
 local function err(scenarioId, fmt, ...)
-    log.error(("anims: scenario '%s': " .. fmt):format(scenarioId, ...))
+    fail(("anims: scenario '%s': " .. fmt):format(scenarioId, ...))
 end
 
 -- `dict = "@suffix"` is a suffix of the scenario's dict; anything else is absolute. This kills the
@@ -46,11 +57,11 @@ end
 
 da_anims_scenario = function(id, cfg)
     if type(id) ~= "string" or type(cfg) ~= "table" then
-        log.error("anims: scenario(id, cfg) needs a string id and a table config")
+        fail("anims: scenario(id, cfg) needs a string id and a table config")
         return false
     end
     if Core.registry[id] then
-        log.error("anims: scenario '" .. id .. "' is already registered")
+        fail("anims: scenario '" .. id .. "' is already registered")
         return false
     end
 
@@ -58,6 +69,12 @@ da_anims_scenario = function(id, cfg)
     local s = {
         id       = id,
         name     = cfg.name or id,
+        -- The config AS WRITTEN, kept alongside what we make of it. Normalization is lossy in
+        -- exactly the ways an author cares about: `"@base"` becomes an absolute dict, `defaults`
+        -- are flattened onto every row, and `when` comes back with the whole default-deny list laid
+        -- over it. Serializing the normalized scenario would therefore emit a config nobody wrote.
+        -- The editor imports THIS.
+        raw      = cfg,
         menu     = cfg.menu,
         when     = cfg.when,
         dict     = cfg.dict,
@@ -133,6 +150,23 @@ da_anims_scenario = function(id, cfg)
         if st.role == "transition" and not st.to then
             err(id, "transition state '%s' names no `to` scenario", stateId)
             ok = false
+        end
+
+        -- `await` is a number, `false`, omitted (poll), or "auto" (measure the anim). Anything else
+        -- is a typo that would silently fall through to the poll and look like a timing bug.
+        local aw = st.await
+        if aw ~= nil and aw ~= false and type(aw) ~= "number" then
+            local isAuto = (aw == "auto")
+                or (type(aw) == "table" and aw.auto ~= nil)
+            if not isAuto then
+                err(id, "state '%s': `await` must be a number, false, omitted, or \"auto\" — got %s",
+                    stateId, type(aw) == "table" and "a table with no `auto` key" or tostring(aw))
+                ok = false
+            elseif #(raw.anims or {}) == 0 then
+                err(id, "state '%s': `await = auto` measures the primary anim row's length, and " ..
+                    "this state has no anim rows", stateId)
+                ok = false
+            end
         end
 
         -- A loop region needs a cycle to loop over, and the cycle is `await`. Without a number
@@ -367,7 +401,7 @@ da_anims_scenario = function(id, cfg)
     if idleId then s.idleId = idleId end
 
     if not ok then
-        log.error("anims: scenario '" .. id .. "' REFUSED — fix the errors above")
+        fail("anims: scenario '" .. id .. "' REFUSED — fix the errors above")
         return false
     end
 
@@ -379,3 +413,31 @@ end
 
 Core.get  = function(id) return Core.registry[id] end
 Core.list = function() return Core.order end
+
+-- Take a scenario back out. The registry REFUSES a duplicate id, so without this the anim editor
+-- could not re-register its scratch scenario after the first edit.
+Core.unregister = function(id)
+    if not Core.registry[id] then return false end
+    Core.registry[id] = nil
+    for i, v in ipairs(Core.order) do
+        if v == id then table.remove(Core.order, i) break end
+    end
+    log.spam("anims: unregistered scenario", id)
+    return true
+end
+
+-- Register and hand back what the validator SAID, not just whether it passed. pcall'd because the
+-- config may have come from a UI rather than from a file — a malformed table should come back as a
+-- red line in the editor, not take the client's whole anim runtime down.
+Core.registerCollecting = function(id, cfg)
+    local errors = {}
+    sink = errors
+    local ran, res = pcall(da_anims_scenario, id, cfg)
+    sink = nil
+
+    if not ran then
+        errors[#errors + 1] = "anims: registration threw: " .. tostring(res)
+        return false, errors
+    end
+    return res, errors
+end
