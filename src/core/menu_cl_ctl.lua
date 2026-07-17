@@ -19,6 +19,7 @@
 local Core = AnimsCore
 
 local ROOT = "animsRoot"
+local IN   = "animsScenario"
 local MODE = "anims"
 local PREF_KEY = "anims:menu:prefs"
 
@@ -37,6 +38,11 @@ Core.menu = Menu
 local openWithCursor = false
 local configure      = false
 local currentTrie    = ROOT
+
+-- WHICH menu is currently built: the in-scenario one's "scenario>state" prefix, or nil when it's the
+-- root. Set by resolve(), and it's what routes a configure-mode edit to the right pref namespace —
+-- the two menus keep separate hides and keys (see the scene prefs below).
+local sceneBase      = nil
 
 -- ===================== preferences =====================
 
@@ -64,7 +70,7 @@ local DEFAULT_SETTINGS = {
 -- the UI: a bad value would otherwise persist to kvp and greet the player on every reconnect, with
 -- no way back except working out how to reset their prefs.
 local ENUMS = {
-    theme = { desert = true, snow = true, forest = true, lake = true, blood = true },
+    theme = { desert = true, snow = true, forest = true, lake = true, blood = true, old = true },
     size  = { small = true, medium = true, large = true, huge = true },
 }
 
@@ -76,10 +82,22 @@ local ENUMS = {
 -- on "2" in Favorites should still be on "b" under Stand.
 local FAV_TAG = "favorites"
 
+-- The IN-SCENARIO menu's hides and rekeys are their OWN namespace, keyed by a path that names the
+-- scenario, the state and the folders an entry sits under: "sit_chair>idle>stand_up". One table
+-- covers both rows and folders — a path is a path.
+--
+-- They cannot share the root menu's `hidden`/`keys`, which are keyed by scenario id:
+--   - a fidget's name is scoped to its scenario (two scenarios may each offer "adjust_hat"), so a
+--     bare name would hide both at once;
+--   - a transition names a REAL scenario id, so hiding "Stand Up" while sitting would also hide
+--     "Stand" from the root menu — two rows the player never connected.
+-- The path is also what the trie rows are NAMED, so the UI round-trips it with no mapping, and a
+-- stray favourite post can't resolve to a scenario (Core.get of a path is nil — see Menu.favorite).
 local function emptyPrefs()
     local s = {}
     for k, v in pairs(DEFAULT_SETTINGS) do s[k] = v end
     return { hidden = {}, keys = {}, hiddenTags = {}, tagKeys = {},
+             sceneHidden = {}, sceneKeys = {},
              favorites = {}, favKeys = {}, settings = s }
 end
 
@@ -92,6 +110,8 @@ local function loadPrefs()
     prefs.keys       = saved.keys       or {}
     prefs.hiddenTags = saved.hiddenTags or {}
     prefs.tagKeys    = saved.tagKeys    or {}
+    prefs.sceneHidden = saved.sceneHidden or {}
+    prefs.sceneKeys   = saved.sceneKeys   or {}
     prefs.favorites  = saved.favorites  or {}
     prefs.favKeys    = saved.favKeys    or {}
     prefs.pos        = saved.pos        or nil
@@ -129,6 +149,24 @@ local function loadPrefs()
     for tag in pairs(prefs.tagKeys) do
         if not Core.tags[tag] then prefs.tagKeys[tag] = nil end
     end
+
+    -- Same rule for the scene prefs, read off the front of the path: a pref whose scenario or state
+    -- is gone is dropped, so RENAMING one orphans its prefs rather than silently applying them to
+    -- whatever inherited the name. Only the scenario and state are checked — the tail names an entry
+    -- in a state's menu list, and a config that drops one just leaves a pref that matches nothing.
+    local function sceneAlive(path)
+        local id, stateId = path:match("^([^>]+)>([^>]+)")
+        if not id then return false end
+        local s = Core.get(id)
+        return (s and s.states and s.states[stateId]) and true or false
+    end
+
+    for path in pairs(prefs.sceneHidden) do
+        if not sceneAlive(path) then prefs.sceneHidden[path] = nil end
+    end
+    for path in pairs(prefs.sceneKeys) do
+        if not sceneAlive(path) then prefs.sceneKeys[path] = nil end
+    end
 end
 
 local function savePrefs() kvp.encode(PREF_KEY, prefs) end
@@ -147,6 +185,12 @@ Menu.rekey    = function(id, key)  prefs.keys[id] = key                         
 Menu.hideTag  = function(tag, on)  prefs.hiddenTags[tag] = on and true or nil   savePrefs() end
 Menu.rekeyTag = function(tag, key) prefs.tagKeys[tag] = key                      savePrefs() end
 Menu.rekeyFav = function(id, key) prefs.favKeys[id] = key                        savePrefs() end
+
+-- The in-scenario menu's overlay. `path` is the qualified name the row was built with, so one pair
+-- of setters covers both its rows and its folders.
+Menu.hideScene  = function(path, on)  prefs.sceneHidden[path] = on and true or nil  savePrefs() end
+Menu.rekeyScene = function(path, key) prefs.sceneKeys[path] = key                   savePrefs() end
+
 Menu.prefs    = function() return prefs end
 
 -- Where the player dragged the menu to, as FRACTIONS of the viewport (x from the left edge, y from
@@ -396,7 +440,13 @@ Menu.resolve = function()
     local scenario, state = nil, nil
     if run then scenario, state = Core.queue.destination(run) end
 
-    if scenario and state then return Menu.buildScenario(scenario, state) end
+    if scenario and state then
+        -- Recorded BEFORE the build, because it's what the build keys its overlay off — and what a
+        -- configure edit arriving from the UI is routed by.
+        sceneBase = scenario.id .. ">" .. state.id
+        return Menu.buildScenario(scenario, state)
+    end
+    sceneBase = nil
     Menu.build()
     return ROOT
 end
@@ -421,37 +471,91 @@ end
 -- same flat list as "Stand Up" — and grouping them is what upstream's `idle_song`/`idle_loop`
 -- "idles" were actually for (see the registry's note).
 Menu.buildScenario = function(scenario, state)
-    local IN = "animsScenario"
     da_trie.clear(IN)
     -- Titled with the scenario the player is PARKED in ("Sitting on a Chair"), which is the only
     -- title here that can't come from the tag tree — there's no tag involved, it's a live run.
     da_trie.addRoot(IN, scenario and scenario.name or ROOT_LABEL)
 
-    local function fill(node, list)
+    -- Every row and folder below is NAMED by its path from here: "sit_chair>idle>songs>jolly". That
+    -- name is the row's identity all the way out to the UI and back, so a hide or a rekey lands in
+    -- the right scenario's prefs without anything having to map it. See the scene prefs above for
+    -- why a bare fidget name can't be the identity.
+    local base = scenario.id .. ">" .. state.id
+
+    -- Who owns each key, worked out BEFORE the trie sees any of it — the same job claimedKeys() does
+    -- for the root menu, and for the same reason: da_trie hard-errors on a duplicate key and drops
+    -- the LATER row, which is correct for a config bug but never acceptable for a player's rekey.
+    -- Only the player's rekeys claim here; a config key that collides is still the config's bug.
+    local claims = {}
+    local function walk(path, list)
+        for _, opt in ipairs(list) do
+            local name = path .. ">" .. (opt.folder or opt.fidget or opt.scenario)
+            local pref = prefs.sceneKeys[name]
+            if pref then
+                claims[path] = claims[path] or {}
+                local owner = claims[path][pref]
+                if owner and owner ~= name then
+                    log.warn(("anims: '%s' and '%s' are both rekeyed to '%s' in the same menu — '%s' keeps it")
+                        :format(owner, name, pref, owner))
+                else
+                    claims[path][pref] = name
+                end
+            end
+            if opt.folder then walk(name, opt.options or {}) end
+        end
+    end
+    walk(base, (state and state.menu) or {})
+
+    -- The key a row actually gets: its rekey if the claim survived, its config key if no rekey took
+    -- that, and no key at all otherwise. Losing a key is not losing the row — an unkeyed row still
+    -- renders, still arrows to, still clicks.
+    local function keyFor(path, name, cfgKey)
+        local pref = prefs.sceneKeys[name]
+        if pref then
+            -- `x` is reserved for Exit at the top of this menu. A rekey onto it loses rather than
+            -- displacing the only way out of the scenario. Silent: the write side already refused it,
+            -- so reaching here means a stale pref, not a player waiting for an answer.
+            if path == base and pref == EXIT_KEY then return nil end
+            if claims[path] and claims[path][pref] == name then return pref end
+            return nil   -- an earlier rekey took it
+        end
+        local owner = claims[path] and claims[path][cfgKey]
+        if owner and owner ~= name then
+            log.debug(("anims: '%s' loses key '%s' to the player's rekey of '%s' — cursor only")
+                :format(name, tostring(cfgKey), owner))
+            return nil
+        end
+        return cfgKey
+    end
+
+    local function fill(node, path, list)
         for _, opt in ipairs(list) do
             local when = opt.when and function() return Core.condition.check(opt.when) end or nil
+            local name = path .. ">" .. (opt.folder or opt.fidget or opt.scenario)
 
-            if opt.folder then
-                -- Trie nodes are keyed by name globally, so a folder's node name is qualified by
-                -- its parent — two scenarios may both offer a "songs" folder.
-                local child = node .. ">" .. opt.folder
-                da_trie.add(node, child, opt.key, when, opt.label or opt.folder)
-                fill(child, opt.options or {})
-            else
-                -- Explicit `fidget =` vs `scenario =`, never a bare id, so a fidget and a scenario
-                -- sharing a name can't silently collide.
-                local target     = opt.fidget or opt.scenario
-                local isScenario = opt.scenario ~= nil
+            -- Configure mode is the ONE build that keeps hidden entries: hiding is done by clicking a
+            -- row, so a row that vanished from the tree could never be clicked again to unhide. They
+            -- come through marked (see Menu.send) and render struck out.
+            if configure or not prefs.sceneHidden[name] then
+                if opt.folder then
+                    da_trie.add(node, name, keyFor(path, name, opt.key), when, opt.label or opt.folder)
+                    fill(name, name, opt.options or {})
+                else
+                    -- Explicit `fidget =` vs `scenario =`, never a bare id, so a fidget and a scenario
+                    -- sharing a name can't silently collide.
+                    local target     = opt.fidget or opt.scenario
+                    local isScenario = opt.scenario ~= nil
 
-                da_trie.addOpt(node, target, opt.key,
-                    function()
-                        if isScenario then
-                            Core.queue.play(opt.scenario)
-                        else
-                            Core.queue.play(scenario.id, opt.fidget)
-                        end
-                    end,
-                    when, opt.label or target)
+                    da_trie.addOpt(node, name, keyFor(path, name, opt.key),
+                        function()
+                            if isScenario then
+                                Core.queue.play(opt.scenario)
+                            else
+                                Core.queue.play(scenario.id, opt.fidget)
+                            end
+                        end,
+                        when, opt.label or target)
+                end
             end
         end
     end
@@ -467,7 +571,7 @@ Menu.buildScenario = function(scenario, state)
     -- x is the RIGHT key to reserve: it's the one you tapped to open this menu.
     da_trie.addOpt(IN, "exit", EXIT_KEY, function() Core.queue.exit() end, nil, "Exit")
 
-    fill(IN, (state and state.menu) or {})
+    fill(IN, base, (state and state.menu) or {})
     return IN
 end
 
@@ -539,11 +643,19 @@ Menu.send = function(fresh)
         -- Only configure mode ever sees a hidden row, and it needs to know WHICH rows those are to
         -- strike them out. Outside configure the build already dropped them, so there's nothing to
         -- mark and the map is dead weight.
-        hidden    = configure and prefs.hidden or nil,
-        hiddenTags = configure and prefs.hiddenTags or nil,
+        -- Whichever menu is on screen marks from its OWN namespace. The scene's rows and folders are
+        -- named by path and share one table, so both slots get it.
+        hidden    = configure and (sceneBase and prefs.sceneHidden or prefs.hidden) or nil,
+        hiddenTags = configure and (sceneBase and prefs.sceneHidden or prefs.hiddenTags) or nil,
         -- The star next to each row in configure mode. A SET, not the ordered list — the UI only
         -- needs to know whether a row is starred, and the order is the build's business.
-        favorites = configure and (function()
+        --
+        -- Never sent for the in-scenario menu, and its ABSENCE is what tells the UI not to offer a
+        -- star at all: favouriting is for the root menu's scenarios. These rows are fidgets and
+        -- transitions belonging to the run you're in — a "favourite" that only exists while you're
+        -- sat in a chair isn't one, and it has nowhere to appear (the Favorites folder is built from
+        -- scenario ids, which a fidget hasn't got).
+        favorites = (configure and not sceneBase) and (function()
             local set = {}
             for _, id in ipairs(prefs.favorites) do set[id] = true end
             return set
@@ -611,18 +723,41 @@ da_ui.events({
     -- Configure mode affordances. Each one writes a pref, REBUILDS (the overlay is applied during
     -- the build, so a rekey that displaces another row only shows up once the tree is rebuilt), and
     -- re-renders. `key = nil` on a rekey means "drop my override", not "no key".
-    ["anims_hide"]    = function(d) Menu.hide(d.id, d.on)      Menu.build() Menu.send(false) end,
-    ["anims_hideTag"] = function(d) Menu.hideTag(d.tag, d.on)  Menu.build() Menu.send(false) end,
+    -- `Menu.resolve()`, never `Menu.build()`: build() only ever rebuilds the ROOT tree, so an edit
+    -- made from the in-scenario menu wrote its pref and then re-sent the untouched scenario trie —
+    -- which is exactly why a hide showed as struck-out and changed nothing, and a rekey didn't take.
+    -- resolve() rebuilds whichever tree is on screen. currentTrie is left alone: it may be a folder
+    -- inside that tree, and the rebuild re-creates it.
+    ["anims_hide"] = function(d)
+        if sceneBase then Menu.hideScene(d.id, d.on) else Menu.hide(d.id, d.on) end
+        Menu.resolve() Menu.send(false)
+    end,
+    ["anims_hideTag"] = function(d)
+        if sceneBase then Menu.hideScene(d.tag, d.on) else Menu.hideTag(d.tag, d.on) end
+        Menu.resolve() Menu.send(false)
+    end,
     -- A rekey means "this key, in THIS folder". The same scenario sits in its home tag and in
     -- Favorites, and giving it "2" in Favorites must not move it to "2" under Stand — so which menu
     -- the row was rekeyed from decides which namespace the key lands in.
     ["anims_rekey"] = function(d)
-        if d.menu == FAV_TAG then Menu.rekeyFav(d.id, d.key) else Menu.rekey(d.id, d.key) end
-        Menu.build() Menu.send(false)
+        if sceneBase then
+            -- `x` opens this menu and Exit owns it. Refused at the WRITE, so it never persists and
+            -- the re-render puts the old key straight back.
+            if d.menu == IN and d.key == EXIT_KEY then
+                log.warn("anims: 'x' is reserved for Exit — pick another key")
+            else
+                Menu.rekeyScene(d.id, d.key)
+            end
+        elseif d.menu == FAV_TAG then Menu.rekeyFav(d.id, d.key)
+        else Menu.rekey(d.id, d.key) end
+        Menu.resolve() Menu.send(false)
     end,
-    ["anims_rekeyTag"]= function(d) Menu.rekeyTag(d.tag, d.key) Menu.build() Menu.send(false) end,
+    ["anims_rekeyTag"] = function(d)
+        if sceneBase then Menu.rekeyScene(d.tag, d.key) else Menu.rekeyTag(d.tag, d.key) end
+        Menu.resolve() Menu.send(false)
+    end,
 
-    ["anims_favorite"] = function(d) Menu.favorite(d.id, d.on) Menu.build() Menu.send(false) end,
+    ["anims_favorite"] = function(d) Menu.favorite(d.id, d.on) Menu.resolve() Menu.send(false) end,
 
     -- The settings page. No rebuild: a setting changes how the menu BEHAVES, not what's in it.
     ["anims_setting"] = function(d) Menu.setting(d.name, d.value) Menu.send(false) end,

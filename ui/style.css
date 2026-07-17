@@ -1,3 +1,10 @@
+/* The RDR face the 'old' theme paints its rows in. Only that theme asks for it, but @font-face is
+   inert until something uses the family, so it costs nothing to declare here. */
+@font-face {
+    font-family: 'RDRLino';
+    src: url(fonts/RDRLino-Regular.ttf);
+}
+
 :root {
     --brd-rad: 4px;
 
@@ -62,6 +69,135 @@
     --dim: #74886e;
     --accent: #7fb069;
     --sel: rgba(127, 176, 105, 0.18);
+}
+
+/* Old — the hand-painted RDR panel da_xanims used to wear. This is the one theme that reaches past
+   the five palette variables: the others are pure colour, but "old" swaps the panel's TEXTURE (a
+   black brush square instead of a solid fill), its FONT (RDRLino), the divider (an ink stroke) and
+   the whole shape of a key (a white chip, not accent-coloured text). So it carries its own rules
+   below the palette rather than living in the block above. */
+#anims-hud.theme-old {
+    /* No solid panel colour — the brushed image IS the background. The rest is the old white-on-black. */
+    --bg: transparent;
+    --fg: #ffffff;
+    --dim: #888888;
+    --accent: #ffffff;
+    --sel: rgba(255, 255, 255, 0.14);
+
+    /* da_xanims' exact stack: RDRLino for the rows, falling back to sans-serif — NOT the menu's
+       default Courier/monospace, which is what made the fallback read as the wrong font. */
+    font-family: 'RDRLino', sans-serif;
+    text-transform: capitalize;
+
+    /* The brush square has ragged painted edges, so the panel wears no border or radius of its own,
+       and pads enough that no row lands on the rough margin. Stretched 100% 100% exactly as
+       da_xanims stretched it. */
+    background: url(img/rdr_menu_bg.png) center / 100% 100% no-repeat;
+    border: none;
+    border-radius: 0;
+    /* Top and bottom get real clearance (the brush panel's raggedest edges); the SIDES are deliberately
+       tight, because this padding IS the black frame you see around the gray row strokes. Widening it
+       doesn't pad the rows, it just eats into them. */
+    padding: 1.2em 0.55em 1.5em;
+}
+
+/* With the hint hidden the last row would otherwise sit almost on the panel's bottom edge — and this
+   theme's edge is a ragged brush stroke, so it needs MORE clearance than a clean border, not less.
+   Restores roughly the space the hint used to hold open below the list. */
+#anims-hud.theme-old.no-hints {
+    padding-bottom: 1.9em;
+}
+
+/* The title divider is the ink spacer stroke, not a hairline; and the header was capitalised, not
+   the small-caps the other themes use. */
+#anims-hud.theme-old .title {
+    border-bottom: none;
+    padding-bottom: 0.7em;
+    text-transform: capitalize;
+    letter-spacing: 1px;
+    background: url(img/rdr_h_spacer.png) bottom center / 97% 0.2em no-repeat;
+}
+
+/* Each row rides a dark brush stroke, the way da_xanims' rows did.
+   The width floor lives HERE, on the row, not on the panel. That's the whole fix for the uneven black
+   frame: `.list` wraps, and a wrapping flex column only grows as wide as its widest ROW — it does not
+   fill the panel. So a min-width on the panel made the panel wider than the rows it contained, and the
+   slack piled up on ONE side (the column packs left), which is why the right gap was twice the left.
+   Put the floor on the row and the gray stroke itself gets wider, so the black frame stays even and is
+   just the panel's side padding. */
+#anims-hud.theme-old .row {
+    background: url(img/rdr_menu_row.png) center / 100% 100% no-repeat;
+    margin-top: 3px;
+    min-width: 15em;
+    /* Wider than the default row's 0.45em so the stroke's painted ends READ as ends: the brush image
+       carries its own transparent margin (~3% left, ~2% right), so at 0.45em the chevron and the key
+       chip sat right on the visible gray edge. 1em leaves gray showing before the text and after the
+       chip. Stated on both sides so they stay equal. */
+    padding-left: 1em;
+    padding-right: 1em;
+}
+
+/* The highlight has to LAYER over the brush, not replace it: the id in this theme's row selector
+   beats the base `.row.active { background: var(--sel) }`, so without this an old-theme caret would
+   keep the plain stroke and vanish. The wash rides ON TOP of the stroke (first background layer) so
+   the selected row brightens and the keyboard caret stays visible. */
+#anims-hud.theme-old .row.active {
+    background:
+        linear-gradient(var(--sel), var(--sel)),
+        url(img/rdr_menu_row.png) center / 100% 100% no-repeat;
+}
+
+/* The white key chip is the old menu's most recognisable mark — and the reason this theme can't be
+   palette-only, since everywhere else the key is just --accent-coloured text. Scoped away from the
+   settings page's value column (a `.key.value`), which must stay plain text so its on/off colour
+   still reads. */
+#anims-hud.theme-old .row .key:not(.value) {
+    background: #ffffff;
+    color: #000000;
+    /* A FIXED-width, centred box — not the menu's right-aligned min-width key, which sized each chip
+       to its own letter and left the boxes ragged. This is da_xanims' `.key`: a uniform 1.3em square
+       in system-ui, so every chip is the same size regardless of which letter is in it. */
+    width: 1.3em;
+    min-width: 0;
+    text-align: center;
+    padding: 0;
+    border-radius: 4px;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu,
+                 Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+    font-weight: 750;
+    text-shadow: none;
+}
+
+/* A folder (or the Settings row) has no key — just the '·' placeholder. It gets no chip: a white box
+   round a dot reads as a broken key, not an empty one. */
+#anims-hud.theme-old .row.nokey .key {
+    background: transparent;
+    color: var(--dim);
+    padding: 0;
+}
+
+/* RDRLino is a Rockstar GAME font: it maps chevrons and arrows to button-prompt glyphs, so in-game
+   a '›' folder marker renders as a controller icon rather than an arrow. da_xanims dodged this by
+   drawing the folder chevron as an IMAGE — a picture can't be re-mapped — so the old theme does the
+   same. The base '›' is blanked and chev_r.png drawn in its place. */
+#anims-hud.theme-old .row.menu .label::before {
+    content: "";
+    display: inline-block;
+    width: 0.7em;
+    height: 0.7em;
+    vertical-align: -0.03em;
+    margin-right: 0.4em;
+    background: url(img/chev_r.png) center / contain no-repeat;
+    opacity: 0.5;
+}
+
+/* Same trap for the back arrow and the hint symbols (‹ ⌫ ↑↓ ⏎): they aren't in the RDR menu, so
+   there's no image to match — instead they render in a plain sans-serif, the one font we KNOW leaves
+   these characters alone (it's what the key chips already use). Only the row labels and title stay in
+   RDRLino, which is the only text that actually wants the game face. */
+#anims-hud.theme-old .back,
+#anims-hud.theme-old .hint {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -245,6 +381,16 @@ body {
 .row .label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .row .key { color: var(--accent); font-weight: bold; }
 .row.nokey .key { color: var(--dim); }
+
+/* CURSOR session: the letter shortcuts don't fire — script.js's keydown returns early on cursorMode,
+   precisely so a held X can't instantly trigger the menu's own `x` row. So the key column is
+   advertising a binding that does nothing; it's hidden and the label takes the room.
+   Two exemptions:
+     - configure mode is a cursor session too, but there the key IS the control (click it, type the
+       new one), so it has to stay visible;
+     - the settings page's value rides in a `.key.value` — a value, not a shortcut. It's only
+       reachable from configure mode today, but it's named here so that stays true if it ever isn't. */
+#anims-hud.cursor:not(.configure) .row .key:not(.value) { display: none; }
 
 /* A submenu row drills in; the marker makes that legible without a second column. */
 .row.menu .label::before { content: "› "; color: var(--dim); }

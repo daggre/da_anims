@@ -207,6 +207,22 @@ Anims.registerLive = function(id, cfg, focus)
     return out
 end
 
+-- Resolve an authored `await` spec against a state's rows WITHOUT registering the scenario.
+--
+-- The editor redraws its timeline on every edit, and a full registerLive (re-validate every state,
+-- rebuild every row, marshal the lot across NUI) is far too slow to sit on that path. This is the one
+-- number the drawing actually needs from the engine, so it's the one thing exposed cheaply: it runs
+-- the REAL resolveAuto against a throwaway state, so what the editor draws is what the run will use.
+--
+-- `anims` are already-resolved rows: { at, dict, anim, flag }. Lengths come from animLength's cache.
+Anims.resolveAwait = function(await, anims)
+    if type(await) == "number" or await == false then return await end
+    if Core.timeline.isAuto(await) then
+        return Core.timeline.resolveAuto({ anims = anims or {}, await = await })
+    end
+    return nil   -- omitted = the poll; the editor draws that as "poll"
+end
+
 Anims.unregisterLive = function(id)
     if not isEditId(id) then return false end
     if Core.run.current and Core.run.current.scenario.id == id then
@@ -363,6 +379,10 @@ end)
 exports("animsMenuHide",   function(id, on) Core.menu.hide(id, on) end)
 exports("animsMenuHideTag", function(tag, on) Core.menu.hideTag(tag, on) end)
 exports("animsMenuRekey",  function(id, key) Core.menu.rekey(id, key) end)
+-- The in-scenario menu's overlay. Keyed by the PATH a row is named with
+-- ("sit_chair>idle>stand_up"), which is its own namespace — see the scene prefs in menu_cl_ctl.
+exports("animsMenuHideScene",  function(path, on) Core.menu.hideScene(path, on) end)
+exports("animsMenuRekeyScene", function(path, key) Core.menu.rekeyScene(path, key) end)
 exports("animsMenuFavorite", function(id, on) Core.menu.favorite(id, on) end)
 exports("animsMenuRekeyFav", function(id, key) Core.menu.rekeyFav(id, key) end)
 exports("animsMenuReset",  function() Core.menu.resetPrefs() end)
@@ -389,6 +409,7 @@ exports("animsList",       function() return Anims.list() end)
 exports("animsGetRaw",         function(id) return Anims.getRaw(id) end)
 exports("animsRegisterLive",   function(id, cfg, focus) return Anims.registerLive(id, cfg, focus) end)
 exports("animsUnregisterLive", function(id) return Anims.unregisterLive(id) end)
+exports("animsResolveAwait",   function(await, anims) return Anims.resolveAwait(await, anims) end)
 exports("animsSerialize",      function(id, cfg)
     -- An export returning (nil, err) marshals as no value; wrap so the caller can see the reason.
     local text, errMsg = Anims.serialize(id, cfg)

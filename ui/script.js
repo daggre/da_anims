@@ -27,7 +27,7 @@ const HINT_CONFIGURE =
 const SETTINGS = [
     { name: 'theme',     label: 'Theme',
       values: [['desert', 'Desert'], ['snow', 'Snow'], ['forest', 'Forest'],
-               ['lake', 'Lake'], ['blood', 'Blood']] },
+               ['lake', 'Lake'], ['blood', 'Blood'], ['old', 'Old']] },
     { name: 'size',      label: 'Size',
       values: [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'], ['huge', 'Huge']] },
     { name: 'hints',     label: 'Show hints',  on: 'shown',    off: 'hidden' },
@@ -38,7 +38,7 @@ const SETTINGS = [
       soloLabel: 'X opens' },
 ];
 
-const THEMES = ['desert', 'snow', 'forest', 'lake', 'blood'];
+const THEMES = ['desert', 'snow', 'forest', 'lake', 'blood', 'old'];
 const SIZES  = ['small', 'medium', 'large', 'huge'];
 
 // Applied on EVERY render, not just from the settings page: these are how the menu LOOKS everywhere,
@@ -256,9 +256,14 @@ function addRows(trieName, kind, rows, hiddenSet, favSet) {
 
         // Favouriting is for SCENARIOS, not folders: a folder in Favorites would just be the folder
         // it already is, one level shallower.
+        //
+        // And not for the in-scenario menu at all — those rows are fidgets and transitions of the run
+        // you're in, with nowhere to appear (Favorites is built from scenario ids). Lua says so by
+        // sending no favourites set, so the ABSENCE of favSet is what withdraws the star; a row that
+        // can't be favourited must not wear an affordance saying it can.
         const starEl = el.querySelector('.star');
         const starred = kind === 'option' && !!(favSet && favSet[row.name]);
-        if (kind === 'option') {
+        if (kind === 'option' && favSet) {
             el.classList.add('starrable');
             if (starred) el.classList.add('starred');
             starEl.textContent = starred ? '★' : '☆';
@@ -463,6 +468,9 @@ function render(msg) {
     applyPosition();
     hud().classList.toggle('configure', configureMode);
     hud().classList.toggle('keyboard', !cursorMode);
+    // Stated as its own class rather than left as "not .keyboard": the key column keys off this, and
+    // a session that is neither would silently inherit the cursor look.
+    hud().classList.toggle('cursor', cursorMode);
     if (msg.fresh) { menuStack = [trie.name]; onSettingsPage = false; }
 
     // A setting we just toggled comes back as a fresh trie message. Stay on the page the player is

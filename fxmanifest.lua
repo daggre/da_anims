@@ -92,6 +92,13 @@ files {
     'ui/index.html',
     'ui/style.css',
     'ui/script.js',
+    -- The 'old' theme: the hand-painted RDR panel from da_xanims. Only that theme's CSS references
+    -- them, but a file the stylesheet asks for has to be declared here or the game won't serve it.
+    'ui/fonts/RDRLino-Regular.ttf',
+    'ui/img/rdr_menu_bg.png',
+    'ui/img/rdr_menu_row.png',
+    'ui/img/rdr_h_spacer.png',
+    'ui/img/chev_r.png',
 }
 
 dependencies {
