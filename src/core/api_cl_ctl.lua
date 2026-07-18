@@ -231,6 +231,87 @@ Anims.unregisterLive = function(id)
     return Core.unregister(id)
 end
 
+-- The propset catalogue, flattened: every ref a config's `attach` can name, with the fields the
+-- editor draws with. Variants come back as dotted paths ("Ledger.FemaleGrab"); `female` is an
+-- override applied at attach time, not a variant, so it is not listed. Set fields are scalars or
+-- vector3s, and a nested plain table is by definition a variant — that's the propset format.
+local PROPSET_OVERRIDES = { female = true, Female = true }
+local function walkPropsets(t, prefix, out)
+    for k, v in pairs(t) do
+        if type(v) == "table" and not PROPSET_OVERRIDES[k] then
+            local name = prefix and (prefix .. "." .. tostring(k)) or tostring(k)
+            out[#out + 1] = {
+                name = name, model = v.objectHash, bone = v.bone,
+                fadeIn = v.fadeIn and true or false,
+            }
+            walkPropsets(v, name, out)
+        end
+    end
+end
+
+Anims.propsets = function()
+    local out = {}
+    walkPropsets(Propset, nil, out)
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
+-- Register a propset into the LIVE table so an editor-authored prop rides the same namespace the
+-- shipped ones do — which is what puts it in `propsets()` and therefore the editor's dropdowns, and
+-- lets a draft referencing it actually play. A plain name ("MyBanjo") is a base propset; a DOTTED
+-- name ("MyBanjo.SitHold") is an attach VARIANT nested under its base, which the base must already
+-- have. Spec vectors arrive as plain {x,y,z} tables across the export hop and are lifted to vec3
+-- here. Shipped content is protected: only a name this session already authored can be overwritten,
+-- so a careless save can't clobber "Cigarette" or "Cigarette.TwoFingers".
+local editorPropsets = {}
+Anims.registerPropset = function(name, spec)
+    if type(name) ~= "string" or name == "" then
+        return { ok = false, error = "propset name is required" }
+    end
+    if type(spec) ~= "table" or not spec.objectHash or spec.objectHash == 0 then
+        return { ok = false, error = "propset '" .. name .. "' has no model" }
+    end
+
+    local set = { objectHash = math.floor(spec.objectHash) }
+    if spec.bone and spec.bone ~= "" then set.bone = spec.bone end
+    if spec.fadeIn then set.fadeIn = true end
+    local function vec(v)
+        if type(v) ~= "table" then return nil end
+        return vec3(tonumber(v.x) or 0.0, tonumber(v.y) or 0.0, tonumber(v.z) or 0.0)
+    end
+    set.position = vec(spec.position)
+    set.rotation = vec(spec.rotation)
+
+    local parts = {}
+    for p in name:gmatch("[^%.]+") do parts[#parts + 1] = p end
+
+    if #parts == 1 then
+        if Propset[name] and not editorPropsets[name] then
+            return { ok = false, error = "'" .. name .. "' is a built-in propset — choose another name" }
+        end
+        Propset[name] = set
+    else
+        -- A variant: walk to its base, which must already exist (shipped or editor-authored), then
+        -- nest the entry at the leaf. This is how "MyBanjo.SitHold" becomes Propset.MyBanjo.SitHold.
+        local t = Propset[parts[1]]
+        if type(t) ~= "table" then
+            return { ok = false, error = "base propset '" .. parts[1] .. "' does not exist" }
+        end
+        for i = 2, #parts - 1 do
+            if type(t[parts[i]]) ~= "table" then t[parts[i]] = {} end
+            t = t[parts[i]]
+        end
+        local leaf = parts[#parts]
+        if t[leaf] and not editorPropsets[name] then
+            return { ok = false, error = "'" .. name .. "' is a built-in variant — choose another name" }
+        end
+        t[leaf] = set
+    end
+
+    editorPropsets[name] = true
+    return { ok = true, name = name }
+end
+
 -- The authored cfg as Lua text. With no cfg, serializes a registered scenario's stashed raw —
 -- which makes this double as "show me the Lua for anything in the library".
 Anims.serialize = function(id, cfg)
@@ -417,6 +498,8 @@ exports("animsSerialize",      function(id, cfg)
 end)
 -- The measured length of an anim, in ms. Streams the dict first, so call it from a coroutine.
 exports("animsAnimLength", function(dict, anim) return Core.timeline.animLength(dict, anim) end)
+exports("animsPropsets",   function() return Anims.propsets() end)
+exports("animsRegisterPropset", function(name, spec) return Anims.registerPropset(name, spec) end)
 exports("animsProbe",      function(n) return Anims.probe(n) end)
 exports("animsProbeClear", function(n) return Anims.probeClear(n) end)
 

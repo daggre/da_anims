@@ -251,6 +251,18 @@ da_anims_scenario = function(id, cfg)
                 ok = false
             end
 
+            -- The new shape: an INLINE attach placement (`attach = { bone, position, rotation }`, a
+            -- table with no `from`) draws its model from the DECLARATION. So the declaration must
+            -- carry a `model`. A legacy propset-ref attach (a string, `true`, or a `from` binding)
+            -- uses `decl.propset` and is not checked here.
+            local decl = s.props[row.prop]
+            if decl and type(row.attach) == "table" and row.attach.from == nil and not decl.model then
+                err(id, "state '%s' prop row %d attaches '%s' with an inline placement, but its " ..
+                    "declaration has no `model` (a prop id is bound to one model)",
+                    stateId, i, tostring(row.prop))
+                ok = false
+            end
+
             ok = validateWhen(id, ("state '%s' prop row %d"):format(stateId, i), row.when, ok)
             st.propRows[#st.propRows + 1] = {
                 at      = row.at or 0,
@@ -263,6 +275,9 @@ da_anims_scenario = function(id, cfg)
                 -- `0.7` sets it; `{ add = -0.15 }` moves it.
                 expression = row.expression,
                 anim    = row.anim,
+                -- Fade the prop in when this row CREATES it (spawn, or the first attach). Ignored on
+                -- a re-attach of an already-live prop — it's only spawned once.
+                fadeIn  = row.fadeIn,
                 dict    = row.dict and resolveDict(s, row.dict) or nil,
                 -- The prop's OWN animation options. These were being dropped on the floor here —
                 -- the row is rebuilt field by field, and `loop` was not one of the fields copied, so

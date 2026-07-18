@@ -179,6 +179,14 @@ end
 
 -- ===================== the props track =====================
 
+-- A declaration's model, as a hash. The new shape puts `model` on the declaration (a prop id has
+-- exactly one model, forever); authored as a name string, it's hashed here. A number is already a
+-- hash and passes through. Legacy declarations carry `propset` instead and never reach this.
+local function declModel(decl)
+    local m = decl.model
+    return type(m) == "string" and GetHashKey(m) or m
+end
+
 local function runPropRow(run, row)
     local decl = run.scenario.props[row.prop]
     if not decl then return end
@@ -193,32 +201,48 @@ local function runPropRow(run, row)
         end
     end
 
+    local opts = { scope = decl.persist and "persistent" or "scenario", runId = run.runId }
+
     if row.spawn then
         -- Put it in the world, not in a hand: `spawn = { angle = 133.5, dist = 0.708, z = -1.0 }`
         -- is the log on the ground next to the fire, waiting to be picked up by a later attach row.
+        -- The model comes from the declaration — `model` in the new shape, else a legacy `propset`.
         local spec = type(row.spawn) == "table" and row.spawn or {}
-        Core.entity.spawnProp(row.prop, spec.propset or decl.propset, spec,
-            { scope = decl.persist and "persistent" or "scenario", runId = run.runId })
+        local ref = spec.propset or decl.propset
+        if not ref and decl.model then ref = { objectHash = declModel(decl), fadeIn = row.fadeIn } end
+        Core.entity.spawnProp(row.prop, ref, spec, opts)
     elseif row.discard then
         Core.entity.discardProp(row.prop)
         return   -- nothing left to express on
     elseif row.detach then
-        local opts = type(row.detach) == "table" and row.detach or {}
-        Core.entity.detachProp(row.prop, opts)
+        Core.entity.detachProp(row.prop, type(row.detach) == "table" and row.detach or {})
     elseif row.attach then
-        -- `attach` is a propset ref ("Banjo.SitHoldFemale"), or `true` for the declared default, or
-        -- a BINDING naming a variant of the declared propset — which is how one stew scenario serves
-        -- six stews: the bowl is declared `propset = "Bowl"`, and the item that started the run says
-        -- which one (`attach = { from = "args.propset", default = "Stew" }` -> "Bowl.Cobbler").
-        local ref = row.attach
-        if type(ref) == "table" then
-            local variant = resolve(ref, run)
-            ref = variant and (decl.propset .. "." .. tostring(variant)) or decl.propset
-        elseif ref == true then
-            ref = decl.propset
+        local target = Core.entity.target(decl.actor, run.ped)
+        local a = row.attach
+        -- INLINE placement (the new shape): a table with bone/offset/rotation and no `from`. The
+        -- model is the declaration's (fixed), the placement is the row's — no propset in sight. A
+        -- bone/grip change mid-life is just another attach row with a different placement.
+        if type(a) == "table" and a.from == nil then
+            Core.entity.attachProp(row.prop, {
+                objectHash = declModel(decl),
+                bone       = a.bone,
+                position   = a.position,
+                rotation   = a.rotation,
+                fadeIn     = row.fadeIn, -- applies only when this attach creates the prop
+            }, target, opts)
+        else
+            -- LEGACY: a propset ref ("Banjo.SitHoldFemale"), `true` for the declared default, or a
+            -- BINDING naming a variant of the declared propset — one stew scenario serving six stews
+            -- (`attach = { from = "args.propset", default = "Stew" }` -> "Bowl.Cobbler").
+            local ref = a
+            if type(ref) == "table" then
+                local variant = resolve(ref, run)
+                ref = variant and (decl.propset .. "." .. tostring(variant)) or decl.propset
+            elseif ref == true then
+                ref = decl.propset
+            end
+            Core.entity.attachProp(row.prop, ref, target, opts)
         end
-        Core.entity.attachProp(row.prop, ref, Core.entity.target(decl.actor, run.ped),
-            { scope = decl.persist and "persistent" or "scenario", runId = run.runId })
     elseif row.anim then
         Core.entity.animProp(row.prop, row.dict, row.anim, row)
     end

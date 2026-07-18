@@ -30,8 +30,8 @@ local ORDER = {
                  "onEnd", "menu", "anims", "props", "events" },
     anim     = { "at", "dict", "anim", "hold", "flag", "blendIn", "blendOut", "rate", "ikFlags",
                  "taskFilter", "actor", "when" },
-    prop     = { "at", "prop", "spawn", "attach", "detach", "discard", "expression", "dict", "anim",
-                 "loop", "stayInAnim", "when" },
+    prop     = { "at", "prop", "spawn", "attach", "detach", "discard", "fadeIn", "expression",
+                 "dict", "anim", "loop", "stayInAnim", "when" },
     event    = { "at", "lookup", "kind", "radius", "into", "onFail", "run", "when" },
     menu     = { "fidget", "scenario", "folder", "key", "label", "when", "options" },
 }
@@ -87,6 +87,23 @@ local function num(v)
     -- would render it as a bare `3`.
     if v == math.floor(v) and math.abs(v) < 1e15 then return ("%.1f"):format(v) end
     return ("%.6g"):format(v)
+end
+
+-- A 3-vector, spelled `vec3(x, y, z)` — the house style for an inline attach `position`/`rotation`.
+-- The value arrives two ways: a real `vector3` (a hand-written config, or the runtime), or an
+-- `{ x, y, z }` table (the editor's config, which crossed NUI as plain data). Both render the same.
+local function vec3Text(v)
+    return ("vec3(%s, %s, %s)"):format(num(v.x or 0.0), num(v.y or 0.0), num(v.z or 0.0))
+end
+
+local function isVecTable(v)
+    if type(v) ~= "table" then return false end
+    local n = 0
+    for k in pairs(v) do
+        if k ~= "x" and k ~= "y" and k ~= "z" then return false end
+        n = n + 1
+    end
+    return n > 0
 end
 
 -- Preset names first, most-composite first, so a value that happens to be
@@ -206,10 +223,15 @@ render = function(v, indent, ctx)
     if t == "number"  then return num(v) end
     if t == "boolean" then return tostring(v) end
     if t == "nil"     then return "nil" end
+    if t == "vector3" then return vec3Text(v) end
     if t == "function" then
         -- Only reachable as an array element (pair() catches keyed ones); same treatment.
         return "-- <function> — a hand-written hook; the editor cannot represent it"
     end
+
+    -- An { x, y, z } table is an inline attach vector authored in the editor — spell it vec3(...),
+    -- the house style, not a bare `{ x = …, y = … }` map.
+    if isVecTable(v) then return vec3Text(v) end
 
     if next(v) == nil then return "{}" end
     local inner = indent .. IND

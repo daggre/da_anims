@@ -130,7 +130,8 @@ Entity.spawnProp = function(name, propsetRef, spec, opts)
 
     local at = da_util.GetOffsetFromEntity(ped, spec.angle or 0.0, spec.dist or 1.0, spec.z or 0.0,
                                         spec.rotation)
-    local entity = da_obj.createObj(set.objectHash, at.coords, { frozen = spec.frozen ~= false })
+    local entity = da_obj.createObj(set.objectHash, at.coords,
+                                    { frozen = spec.frozen ~= false, fadeIn = set.fadeIn })
     if not entity or entity == 0 then
         log.error("anims: failed to spawn prop '" .. name .. "'")
         return nil
