@@ -250,6 +250,40 @@ local function runPropRow(run, row)
     express()
 end
 
+-- Preview reconstruction. A previewed state that isn't `enter` INHERITS the props its skipped
+-- predecessors would have left on the ped — the lantern `enter` lit, the bowl the idle produced.
+-- `states` is that ordered predecessor list (enter, then idle); replay their prop rows so the
+-- surviving props are already attached before the target's own timeline runs. Notes:
+--   * `anim` rows are skipped — they animate a prop, they don't establish one, and firing a prop
+--     anim with no matching ped anim underneath just looks wrong.
+--   * fade-in is suppressed — an inherited prop was lit a state ago; it should simply BE there, not
+--     be seen to materialise at preview start.
+--   * we REPLAY rather than fold: a spawn later discarded within the same predecessor nets out to
+--     "gone" for free, exactly as it would have in game.
+Timeline.establishProps = function(run, states)
+    if not states then return end
+    local names = {}
+    for _, st in ipairs(states) do names[#names + 1] = st.id end
+    log.debug("anims: preview establishing carried props from", table.concat(names, ", "))
+    for _, st in ipairs(states) do
+        for _, row in ipairs(st.propRows or {}) do
+            if row.anim == nil then
+                log.spam("anims: establish", st.id, "prop", row.prop, "action",
+                    row.spawn and "spawn" or row.attach and "attach"
+                    or row.detach and "detach" or row.discard and "discard" or "?")
+                if row.fadeIn ~= nil then
+                    local copy = {}
+                    for k, v in pairs(row) do copy[k] = v end
+                    copy.fadeIn = nil
+                    runPropRow(run, copy)
+                else
+                    runPropRow(run, row)
+                end
+            end
+        end
+    end
+end
+
 -- ===================== the events track: `lookup` =====================
 --
 -- PHASE TWO of the two-phase target check. The condition already gated the menu ("a trough is

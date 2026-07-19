@@ -11,6 +11,15 @@ Core.queue = Queue
 local function enter(run, state)
     local activationId = Core.run.activate(run, state)
 
+    -- Preview inheritance: the FIRST state a preview enters carries in the props its skipped
+    -- predecessors would have left. Establish them here, before this state's own prop rows fire, so
+    -- an exit that detaches an inherited prop finds it already on the ped. Consumed once per run.
+    if run.establishCarried then
+        local carried = run.establishCarried
+        run.establishCarried = nil
+        Core.timeline.establishProps(run, carried)
+    end
+
     if state.guard then Core.guard.arm(run, state) end
     if state.effects then Core.applyEffects(state.effects) end
 
@@ -175,7 +184,10 @@ Queue.play = function(scenarioId, stateId, args, opts)
             Queue.exit()
             Core.waitForIdleQueue()
         end
-        enter(Core.run.start(s, args), state)
+        local run = Core.run.start(s, args)
+        -- Only the editor's preview sets this (Queue.carriedStates); normal play leaves it nil.
+        if opts and opts.establishCarried then run.establishCarried = opts.establishCarried end
+        enter(run, state)
     end)
     return true
 end
@@ -189,14 +201,36 @@ end
 -- (entering a state does NOT stop the previous state's layers, so the idle persists underneath).
 --
 -- Every other role plays from where it naturally starts.
+-- The predecessor states whose props a previewed state INHERITS — the ones you'd have passed
+-- through in game but a direct jump skips. `enter` starts cold. An idle or fidget assumes what
+-- `enter` left (the fidget path replays the idle by PLAYING it, so only `enter` is missing). An exit
+-- or transition assumes the whole enter->idle history. Returns nil when nothing is inherited, and
+-- the ordering (enter before idle) is the replay order establishProps needs.
+Queue.carriedStates = function(s, state)
+    if not state or state.role == "enter" then return nil end
+    local out = {}
+    if s.enter then out[#out + 1] = s.enter end
+    if (state.role == "exit" or state.role == "transition") and s.idle then
+        out[#out + 1] = s.idle
+    end
+    return out[1] and out or nil
+end
+
 Queue.preview = function(scenarioId, stateId, opts)
     local s = Core.get(scenarioId)
     if not s then return false end
     local state = stateId and s.states[stateId] or nil
 
+    -- Reconstruct the props the target inherits, and hand them to whichever state's `enter` runs
+    -- first (the idle for a fidget, else the target itself) — see enter() and establishProps.
+    local playOpts = {
+        ignoreWhen       = opts and opts.ignoreWhen,
+        establishCarried = Queue.carriedStates(s, state),
+    }
+
     if state and state.role == "fidget" and s.idleId and s.idleId ~= stateId then
         Citizen.CreateThread(function()
-            if not Queue.play(scenarioId, s.idleId, nil, opts) then return end
+            if not Queue.play(scenarioId, s.idleId, nil, playOpts) then return end
             -- Wait for the idle run to be live and its base row to have tasked; entering the fidget
             -- makes the idle's driver thread stale, so its rows must have fired before we jump.
             local deadline = GetGameTimer() + 3000
@@ -213,7 +247,7 @@ Queue.preview = function(scenarioId, stateId, opts)
         return true
     end
 
-    return Queue.play(scenarioId, stateId, nil, opts)
+    return Queue.play(scenarioId, stateId, nil, playOpts)
 end
 
 -- Jump to another state of the CURRENT scenario. This is what a hook's ctx:go() calls.
