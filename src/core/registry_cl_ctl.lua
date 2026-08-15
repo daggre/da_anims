@@ -126,6 +126,9 @@ da_anims_scenario = function(id, cfg)
             await    = raw.await,
             loop     = raw.loop,
             next     = raw.next,
+            -- The per-EDGE blend override (da_xanims' `nextBlendInSpeed`). See run_cl_ctl's
+            -- Run.activate and the note in timeline_cl_ctl's playAnimRow.
+            nextBlendIn = raw.nextBlendIn,
             to       = raw.to,
             guard    = raw.guard,
             menu     = raw.menu,
@@ -184,6 +187,19 @@ da_anims_scenario = function(id, cfg)
             end
         end
 
+        -- `nextBlendIn` is a blend SPEED spent on the next state's arrival rows, so it has to be the
+        -- same kind of number a row's `blendIn` is. A string or a bool here would sail through to
+        -- TaskPlayAnim, where a bad blendIn doesn't error — it just makes the handoff look wrong.
+        local nbi = st.nextBlendIn
+        if nbi ~= nil then
+            local isBinding = type(nbi) == "table" and nbi.from ~= nil
+            if not isBinding and (type(nbi) ~= "number" or nbi <= 0) then
+                err(id, "state '%s': `nextBlendIn` must be a positive number (a blend speed, like a " ..
+                    "row's `blendIn`) or a binding — got %s", stateId, tostring(nbi))
+                ok = false
+            end
+        end
+
         ok = validateWhen(id, "state '" .. stateId .. "'", raw.when, ok)
 
         -- anims track
@@ -194,6 +210,10 @@ da_anims_scenario = function(id, cfg)
                 anim  = row.anim,
                 hold  = row.hold,
                 when  = row.when,
+                -- Take the ped's upper-body layer down before this row starts. Rows are rebuilt field
+                -- by field here, so a field missing from this list is silently dropped — which is how
+                -- prop rows lost `loop` once already.
+                clearLayers = row.clearLayers,
             }
             for _, f in ipairs(ROW_DEFAULTS) do
                 -- Written long-hand because the idiom (`row[f] ~= nil and row[f] or s.defaults[f]`)

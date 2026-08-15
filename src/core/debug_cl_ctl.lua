@@ -20,14 +20,21 @@ cli.add_subcmd("anims", "state", { desc = "The active run: state, layers, entiti
             s.runId, s.scenario, tostring(s.state), tostring(s.role), s.activationId)
         line("  elapsed=%dms  state=%dms  rows fired=%d pending=%d",
             s.elapsed, s.stateElapsed, s.firedRows or 0, s.pendingRows or 0)
+        -- The state we came from overrode this one's arrival blend (`nextBlendIn`). Worth a line:
+        -- it's the one playback value that isn't in the config of the state you're looking at.
+        if s.forcedBlendIn then
+            line("  arrival blendIn forced to %.2f by the previous state's `nextBlendIn`",
+                s.forcedBlendIn)
+        end
 
         -- `playing` is a live IsEntityPlayingAnim, so a row we think is up but the engine already
         -- evicted (ADR-0013: a new upper-body row evicts the last) shows as playing=false here.
         line("  layers (%d):", #s.layers)
         for _, l in ipairs(s.layers) do
-            line("    [%s] %s / %s  actor=%s  playing=%s",
+            line("    [%s] %s / %s  actor=%s  playing=%s  blendIn=%s",
                 l.playing and "LIVE" or "dead", l.dict, l.anim,
-                tostring(l.actor or "player"), tostring(l.playing))
+                tostring(l.actor or "player"), tostring(l.playing),
+                l.blendIn and ("%.2f"):format(l.blendIn) or "?")
         end
 
         line("  entities (%d):", #s.entities)

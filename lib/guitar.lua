@@ -122,25 +122,33 @@ da_anims.scenario("guitar", {
                         when = { isMale = false } } },
             await = 3000,
         },
-
         set_down = {
-            role  = "fidget",
+            role = "fidget",
+            await = 4268,
             anims = {
-                { at = 0,    dict = PUTDOWN .. "@stand_enter_withprop", anim = "enter_back_rf" },
-                { at = 2000, dict = PUTDOWN .. "@stand_exit", anim = "exit_front" },
+                {
+                    dict = "amb_misc@world_human_guitar_putdown@male_a@stand_enter_withprop",
+                    anim = "enter_back_rf",
+                    hold = 10,
+                    flag = Flag.Move,
+                },
+                {
+                    dict = "amb_misc@world_human_guitar_putdown@male_a@stand_enter_withprop",
+                    anim = "enter_back_rf",
+                },
+                {
+                    at = 2946,
+                    dict = "amb_misc@world_human_guitar_putdown@male_a@stand_exit",
+                    anim = "exit_front",
+                    blendIn = 0.5,
+                },
             },
-            props = { { prop = "guitar", at = 1900, detach = { velocity = 0.2, settle = 600,
-                                                               discard = true } } },
-            await = 2600,
-            next  = "exit",
+            props = { { at = 3027, prop = "guitar", detach = { settle = 5000 } } },
+            next = "exit",
         },
-
         exit = {
-            role  = "exit",
-            anims = { { dict = PUTDOWN .. "@stand_exit", anim = "exit_front" } },
-            props = { { prop = "guitar", at = 0, discard = true } },
-            await = "auto",
-        },
+            role = "exit",
+        }
     },
 })
 

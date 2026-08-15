@@ -319,3 +319,176 @@ da_anims.scenario("_test_layers", {
         },
     },
 })
+
+-- The per-edge blend override (`nextBlendIn`). Two paths arrive at the SAME idle:
+--
+--   enter -> idle    the enter forces a slow 0.5, because it's a weighty pose the idle should ease
+--                    in under rather than snap on top of
+--   fidget -> idle   nothing forces anything, so the idle blends in at the 8.0 it declares
+--
+-- One `blendIn` on the idle cannot serve both, which is the whole reason the field exists. The test
+-- reads the blend each arrival was actually played with off the layer set.
+da_anims.scenario("_test_blend", {
+    name = "[test] per-edge blend override",
+    dict = "amb_rest@world_human_badass@male_a",
+
+    states = {
+        enter = {
+            role  = "enter",
+            anims = { { dict = "@stand_enter", anim = "enter_back_rf" } },
+            await = 300,
+            next  = "idle",
+            -- The whole point: the idle arrives at 0.5 from HERE, and at its own 8.0 from anywhere
+            -- else.
+            nextBlendIn = 0.5,
+        },
+        idle = {
+            role  = "idle",
+            anims = {
+                { dict = "@base", anim = "base", flag = Flag.Loop, blendIn = 8.0 },
+                -- A LATER row, to prove the override is scoped to the arrival: `at > 0` is a beat of
+                -- its own and keeps the blend it declared, however you got into the state. A
+                -- different anim from the row above, so the test can tell the two layers apart.
+                { at = 400, dict = "@idle_a", anim = "idle_b", flag = Flag.MoveHigh, blendIn = 2.0,
+                  taskFilter = "rightarm_nospine_filter" },
+            },
+        },
+        wave = {
+            role  = "fidget",
+            anims = { { dict = "@idle_a", anim = "idle_a", flag = Flag.MoveHigh } },
+            await = 300,
+            next  = "idle",
+        },
+        exit = {
+            role  = "exit",
+            anims = { { dict = "@stand_exit", anim = "exit_front" } },
+            await = 200,
+        },
+    },
+})
+
+-- TWO ROWS, ONE DICT — the shape that exposed the dict-lifetime bug.
+--
+-- A state where a later row plays out of a dict an earlier row already used. `da_anim.ped` used to
+-- hand the dict back to the streamer after every TaskPlayAnim, so the second row released a dict the
+-- first row's anim was still playing out of: the later row read as STOPPING the animation rather than
+-- playing one, and the full-body loop underneath went with it.
+--
+-- Deliberately mirrors a real authored state (a drunk-dancing fidget): a looping full-body base that
+-- has to survive the whole state, plus two upper-body rows seconds apart out of one dict.
+da_anims.scenario("_test_dict_reuse", {
+    name = "[test] one dict, two rows",
+    dict = "amb_rest@world_human_badass@male_a",
+
+    states = {
+        enter = {
+            role  = "enter",
+            anims = { { dict = "@stand_enter", anim = "enter_back_rf" } },
+            await = 200,
+            next  = "idle",
+        },
+        idle = {
+            role  = "idle",
+            anims = {
+                -- The full-body loop that must still be playing at the end. `hold = -1` (the default)
+                -- and Flag.Loop: nothing about this row should ever end on its own.
+                { at = 0,   dict = "@base", anim = "base", flag = Flag.Loop },
+                -- Two upper-body rows out of ONE dict, far enough apart that the streamer has had
+                -- every chance to reclaim it in between.
+                { at = 300,  dict = "@idle_a", anim = "idle_a", flag = Flag.MoveHigh },
+                { at = 1500, dict = "@idle_a", anim = "idle_b", flag = Flag.MoveHigh },
+            },
+        },
+        exit = {
+            role  = "exit",
+            anims = { { dict = "@stand_exit", anim = "exit_front" } },
+            await = 200,
+        },
+    },
+})
+
+-- A LATE ROW IN A STATE WITH NO `await` — the poll bug.
+--
+-- With no `await` the queue blocks by polling one row until its clip ends. It polled `primaryRow`:
+-- the first full-body row IN CONFIG ORDER. Author rows out of order — which the timeline editor does
+-- routinely, and which a hand-written config does whenever you append a beat — and that row is
+-- neither the first nor the last in time. The state then ended when THAT clip finished, before the
+-- later rows had fired at all, and cleanup blended out everything still playing.
+--
+-- Shaped like the fidget that surfaced it: the row the old rule would have watched is deliberately
+-- listed FIRST and ends early, while the row that matters plays much later.
+da_anims.scenario("_test_late_row", {
+    name = "[test] a row after the poll would have ended",
+    dict = "amb_rest@world_human_badass@male_a",
+
+    states = {
+        enter = {
+            role  = "enter",
+            anims = { { dict = "@stand_enter", anim = "enter_back_rf" } },
+            await = 200,
+            next  = "idle",
+        },
+        idle = {
+            role  = "idle",
+            anims = { { dict = "@base", anim = "base", flag = Flag.Loop } },
+            menu  = { { fidget = "late", key = "1", label = "[test] late row" } },
+        },
+        -- NO `await`: this is the state the poll governs. The full-body row is listed first and is
+        -- short; the row the test watches for fires 2.5s later.
+        late = {
+            role  = "fidget",
+            anims = {
+                { at = 0,    dict = "@idle_a", anim = "idle_a" },
+                { at = 2500, dict = "@idle_b", anim = "idle_d", flag = Flag.MoveHigh },
+            },
+        },
+        exit = {
+            role  = "exit",
+            anims = { { dict = "@stand_exit", anim = "exit_front" } },
+            await = 200,
+        },
+    },
+})
+
+-- `clearLayers`: a full-body row interrupting a LOOPING upper-body one.
+--
+-- The two slots are independent (ADR-0013), so a full-body row replaces the full-body slot and leaves
+-- the layer running — which for a looping layer means forever, over the top of everything that
+-- follows. Authors were evicting it by hand with a throwaway 10ms upper-body row.
+--
+--   loop_layer   an upper-body loop that will never stop on its own
+--   takeover     a full-body row with `clearLayers`, which must take it down
+da_anims.scenario("_test_clear_layers", {
+    name = "[test] clearLayers",
+    dict = "amb_rest@world_human_badass@male_a",
+
+    states = {
+        enter = {
+            role  = "enter",
+            anims = { { dict = "@stand_enter", anim = "enter_back_rf" } },
+            await = 200,
+            next  = "idle",
+        },
+        idle = {
+            role  = "idle",
+            anims = {
+                { at = 0, dict = "@base", anim = "base", flag = Flag.Loop },
+                -- The layer that never ends by itself.
+                { at = 200, dict = "@idle_a", anim = "idle_a", flag = Flag.MoveHighLoop },
+            },
+            menu = { { fidget = "takeover", key = "1", label = "[test] take over" } },
+        },
+        -- A full-body row that says "no more layering". Without `clearLayers` the loop above rides
+        -- straight over it.
+        takeover = {
+            role  = "fidget",
+            anims = { { at = 0, dict = "@idle_b", anim = "idle_d", clearLayers = true } },
+            await = 1200,
+        },
+        exit = {
+            role  = "exit",
+            anims = { { dict = "@stand_exit", anim = "exit_front" } },
+            await = 200,
+        },
+    },
+})

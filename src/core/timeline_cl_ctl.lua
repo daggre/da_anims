@@ -18,9 +18,36 @@ local Core = AnimsCore
 local Timeline = {}
 Core.timeline = Timeline
 
+-- ===================== who owns a dict =====================
+--
+-- The RUN does, for as long as it lasts. A dict is requested once and handed back once, at cleanup.
+--
+-- It has to be owned by something with a lifetime, because the alternative — request it, task the
+-- anim, hand it straight back — breaks the moment two rows share a dict: the second row releases a
+-- dict the first row's anim is still playing out of. That reads in game as the second row STOPPING the
+-- animation instead of playing one, and a looping full-body row is where you see it, because it's the
+-- row that was supposed to still be there.
+--
+-- `da_anim.ped` (da_lib) now releases only dicts it loaded itself, so anything already resident —
+-- everything a state preloads — stays ours until `Run.finish` gives it back.
+local function holdDict(dict)
+    local run = Core.run.current
+    if not run or not dict then return end
+    run.dicts = run.dicts or {}
+    run.dicts[dict] = true
+end
+
+-- Hand back every dict this run asked for. Called from Run.finish, after the layers are stopped —
+-- nothing is playing out of them by then.
+Timeline.releaseDicts = function(run)
+    for dict in pairs(run.dicts or {}) do RemoveAnimDict(dict) end
+    run.dicts = nil
+end
+
 local function loadDict(dict)
     if HasAnimDictLoaded(dict) then return true end
     RequestAnimDict(dict)
+    holdDict(dict)
     local cutoff = GetGameTimer() + 2000
     while not HasAnimDictLoaded(dict) do
         Citizen.Wait(0)
@@ -94,13 +121,41 @@ Timeline.animLength = function(dict, anim)
 end
 
 -- The row whose length the state's timing hangs off: the first FULL-BODY row, or failing that the
--- first row at all. Same choice the `await`-less poll below makes, deliberately — "the primary row"
--- has to mean one thing.
+-- first row at all. This is what `await = "auto"` MEASURES.
 local function primaryRow(state)
     for _, r in ipairs(state.anims) do
         if not Core.isLayerFlag(r.flag) then return r end
     end
     return state.anims[1]
+end
+
+-- The row a state with NO `await` waits on, which is a different question — and the one that had the
+-- wrong answer.
+--
+-- It has to be the LAST row to start, because a state cannot be over while it still has rows
+-- scheduled. This used to be `primaryRow`: the first full-body row IN CONFIG ORDER, which is neither
+-- the first nor the last in time as soon as rows are authored (or edited in the timeline) out of
+-- order. A real fidget with rows at 0, 2010, 8671 and 23162 hung its timing on the 8671 row purely
+-- because it was typed third — so the state ended when that clip finished, around 11 seconds, the
+-- 23-second row NEVER FIRED, and cleanup blended out everything still playing.
+--
+-- From the outside that reads exactly like "replaying the anim later in the state doesn't play, it
+-- stops what's playing" — and giving the state any explicit `await` past the end makes it vanish,
+-- because an explicit await never consults this at all.
+--
+-- A LOOPING row never ends, so it can't be what we wait for. If every row loops there is nothing to
+-- wait on and the first row (plus the 30s cutoff below) is as good an answer as any.
+--
+-- Ties go to the later-authored row, and only the poll path uses this — `auto` still measures the
+-- primary row, because it answers "how long is this animation", not "when is this state over".
+local function pollRow(state)
+    local pick = nil
+    for _, r in ipairs(state.anims) do
+        if not Core.isLoopFlag(r.flag) and (not pick or (r.at or 0) >= (pick.at or 0)) then
+            pick = r
+        end
+    end
+    return pick or state.anims[1]
 end
 
 -- ===================== the anims track =====================
@@ -118,6 +173,39 @@ end
 local BLEND_IN_DEFAULT  = 3.0
 local BLEND_OUT_DEFAULT = 0.5
 
+-- Stop one row with its own blendOut. Per ADR-0013 StopAnimTask isolates a single layer, so this
+-- leaves the other rows playing.
+local function stopLayer(layer)
+    if layer.ped and DoesEntityExist(layer.ped) then
+        StopAnimTask(layer.ped, layer.dict, layer.anim, layer.blendOut or 2.0)
+    end
+end
+
+-- ===================== `clearLayers` =====================
+--
+-- Take the ped's upper-body layer down before this row starts.
+--
+-- A ped holds one full-body row and one upper-body row (ADR-0013), and they are independent: a new
+-- full-body row replaces the full-body one and leaves the layer alone. That's the whole point most of
+-- the time — a base loop under a fidget is the core pattern — but it has no answer for "stop layering
+-- now", so a LOOPING upper-body row played on forever, over the top of whatever full-body row came
+-- next. The workaround was to author a throwaway 10ms upper-body row purely to take the slot and end,
+-- evicting the loop by side effect. That's a hack standing in for a missing verb.
+--
+-- `clearLayers = true` is the verb. It stops the layers this RUN started, each with its own blendOut,
+-- so they ease out instead of being snapped off by a blanket ClearPedSecondaryTask — and it leaves
+-- the full-body row underneath untouched, because StopAnimTask addresses one clip.
+--
+-- Only what the run started: the engine stops what it can account for, and a layer it never tasked
+-- belongs to whoever did.
+local function clearLayers(run, ped)
+    local kept = {}
+    for _, layer in ipairs(run.layers) do
+        if layer.isLayer and layer.ped == ped then stopLayer(layer) else kept[#kept + 1] = layer end
+    end
+    run.layers = kept
+end
+
 local function playAnimRow(run, row)
     local ped = Core.entity.target(row.actor, run.ped)
     if not ped or not DoesEntityExist(ped) then
@@ -134,6 +222,19 @@ local function playAnimRow(run, row)
     local blendIn  = resolve(row.blendIn, run)  or BLEND_IN_DEFAULT
     local blendOut = resolve(row.blendOut, run) or BLEND_OUT_DEFAULT
     local rate     = resolve(row.rate, run)     or 0.0
+
+    -- The per-edge override: the state we came FROM said how hard this state should blend in
+    -- (`nextBlendIn` — see Run.activate). It applies to the ARRIVAL rows, `at = 0`, because those are
+    -- the ones cross-fading with the outgoing state's last frame. A row scheduled later in the
+    -- timeline is a beat of its own and keeps the blend it declared — where the player came from
+    -- stopped mattering seconds ago.
+    if run.forcedBlendIn and (row.at or 0) == 0 then
+        blendIn = resolve(run.forcedBlendIn, run) or blendIn
+    end
+
+    -- Clear BEFORE tasking, so the layer is already on its way out as this row blends in rather than
+    -- fighting it for a frame.
+    if row.clearLayers then clearLayers(run, ped) end
 
     da_anim.ped(ped, row.dict, row.anim, {
         blendIn  = blendIn,
@@ -155,15 +256,14 @@ local function playAnimRow(run, row)
         ped = ped, dict = row.dict, anim = row.anim,
         blendOut = resolve(row.blendOut, run), actor = row.actor,
         startedAt = GetGameTimer(),
+        -- Which slot this row occupies, so `clearLayers` can take down the upper-body ones without
+        -- touching the full-body row underneath.
+        isLayer = Core.isLayerFlag(row.flag),
+        -- The blendIn this row was ACTUALLY played with, override included. Nothing in the engine
+        -- reads it back — it's for `/anims state` and for a test to assert on, because a blend is
+        -- otherwise only observable by watching the ped.
+        blendIn = blendIn,
     }
-end
-
--- Stop one row with its own blendOut. Per ADR-0013 StopAnimTask isolates a single layer, so this
--- leaves the other rows playing.
-local function stopLayer(layer)
-    if layer.ped and DoesEntityExist(layer.ped) then
-        StopAnimTask(layer.ped, layer.dict, layer.anim, layer.blendOut or 2.0)
-    end
 end
 
 Timeline.stopLayers = function(run)
@@ -425,6 +525,7 @@ Timeline.play = function(run, state, onDone)
             if r.dict and not seen[r.dict] then
                 seen[r.dict] = true
                 RequestAnimDict(r.dict)
+                holdDict(r.dict)   -- the run holds it until cleanup; see holdDict
             end
         end
     end)
@@ -526,18 +627,22 @@ Timeline.play = function(run, state, onDone)
             local elapsed = GetGameTimer() - startedAt
             if await > elapsed then Citizen.Wait(await - elapsed) end
         else
-            -- Default: block until the state's PRIMARY row finishes. Poll IsEntityPlayingAnim,
-            -- with a settle window first — the anim isn't reported as playing the instant it's
-            -- tasked, so polling immediately would read "already finished" and fall straight through.
-            local primary = primaryRow(state)
+            -- Default: block until the state's LAST row finishes (pollRow — not the primary row, and
+            -- not config order). Poll IsEntityPlayingAnim, with a settle window first: the anim isn't
+            -- reported as playing the instant it's tasked, so polling immediately would read "already
+            -- finished" and fall straight through.
+            --
+            -- Waiting for `watch.at` before polling is also what guarantees every earlier row has
+            -- fired — the state can't be declared over with rows still on the clock.
+            local watch = pollRow(state)
 
-            if primary then
-                Citizen.Wait(primary.at + 100)
-                local ped = Core.entity.target(primary.actor, run.ped)
+            if watch then
+                Citizen.Wait((watch.at or 0) + 100)
+                local ped = Core.entity.target(watch.actor, run.ped)
                 local cutoff = GetGameTimer() + 30000   -- a looping row would otherwise block forever
                 while not stale()
                     and DoesEntityExist(ped)
-                    and IsEntityPlayingAnim(ped, primary.dict, primary.anim, 3)
+                    and IsEntityPlayingAnim(ped, watch.dict, watch.anim, 3)
                     and GetGameTimer() < cutoff do
                     -- 5ms, not 50. This poll runs out the clock on an anim with no `await`, and
                     -- whatever it overshoots by is DEAD AIR: the anim has already ended, and the

@@ -185,8 +185,10 @@ Queue.play = function(scenarioId, stateId, args, opts)
             Core.waitForIdleQueue()
         end
         local run = Core.run.start(s, args)
-        -- Only the editor's preview sets this (Queue.carriedStates); normal play leaves it nil.
+        -- Only the editor's preview sets these two (Queue.carriedStates / Queue.arrivalBlend);
+        -- normal play leaves them nil.
         if opts and opts.establishCarried then run.establishCarried = opts.establishCarried end
+        if opts and opts.seedBlendIn then run.seedBlendIn = opts.seedBlendIn end
         enter(run, state)
     end)
     return true
@@ -194,26 +196,59 @@ end
 
 -- Editor preview: play a state the way you'd REACH it in game, not from a cold jump.
 --
--- A fidget is meant to LAYER over the idle — many are upper-body only and rely on the idle's
--- full-body loop to hold the lower body. Jumping straight into such a fidget from a fresh run leaves
--- the legs on the game's default idle (or nothing). So establish the idle first, let its base row
--- task onto the ped, then `go` onto it — which is exactly what picking a fidget from the menu does
--- (entering a state does NOT stop the previous state's layers, so the idle persists underneath).
+-- **Everything you reach from the idle is previewed from the idle.** That's a fidget, an exit and a
+-- transition — the three roles the queue only ever enters while the idle is on the ped:
 --
--- Every other role plays from where it naturally starts.
--- The predecessor states whose props a previewed state INHERITS — the ones you'd have passed
--- through in game but a direct jump skips. `enter` starts cold. An idle or fidget assumes what
--- `enter` left (the fidget path replays the idle by PLAYING it, so only `enter` is missing). An exit
--- or transition assumes the whole enter->idle history. Returns nil when nothing is inherited, and
--- the ordering (enter before idle) is the replay order establishProps needs.
+--   * a FIDGET layers over it. Many are upper-body only and rely on the idle's full-body loop to hold
+--     the lower body, so a cold jump leaves the legs on the game's default idle (or nothing).
+--   * an EXIT blends OUT of the idle's pose. Played cold it starts from whatever the player happened
+--     to be standing in, which is the one thing an exit is never doing in game — you get a stand-up
+--     out of a chair that was never sat in.
+--   * a TRANSITION is the same departure, into a sibling scenario instead of out of the run.
+--
+-- So play the idle, let its rows task onto the ped, then `go` onto the target — exactly what picking
+-- the option from the menu does (entering a state does NOT stop the previous state's layers, so the
+-- idle persists underneath).
+--
+-- Only `enter` and the idle itself start cold, because in game they do.
+--
+-- How long the idle gets to establish itself before the jump: at least long enough for a row tasked at
+-- t=0 to be on the ped, at most long enough to still feel like pressing play.
+local PREVIEW_SETTLE_MIN = 120
+local PREVIEW_SETTLE_CAP = 1500
+
+local function reachedFromIdle(s, state, stateId)
+    if not state or not s.idleId or s.idleId == stateId then return false end
+    local role = state.role
+    return role == "fidget" or role == "exit" or role == "transition"
+end
+
+-- The predecessor states whose props a previewed state INHERITS — the ones you'd have passed through
+-- in game but a direct jump skips. Asked about the FIRST state the preview enters:
+--
+--   `enter`        starts cold. Nothing has run, so there is nothing to inherit.
+--   anything else  assumes what `enter` left on the ped: the lantern it lit, the bowl it produced.
+--
+-- The idle is deliberately NOT in this list. Everything that inherits the idle is previewed BY PLAYING
+-- the idle (see reachedFromIdle), so it establishes its own props for real, in its own order, with its
+-- own timing. It was listed here for exits and transitions back when those jumped in cold — replaying
+-- it AND playing it would run the idle's prop rows twice.
 Queue.carriedStates = function(s, state)
     if not state or state.role == "enter" then return nil end
-    local out = {}
-    if s.enter then out[#out + 1] = s.enter end
-    if (state.role == "exit" or state.role == "transition") and s.idle then
-        out[#out + 1] = s.idle
-    end
-    return out[1] and out or nil
+    return s.enter and { s.enter } or nil
+end
+
+-- The blend the first previewed state would have ARRIVED at in game — its predecessor's
+-- `nextBlendIn`, if that state declares one. Without this a cold preview shows a blend the player
+-- never gets (see ADR-0014).
+--
+-- Read off `carriedStates`, so in practice this is the enter's: the states whose arrival the IDLE's
+-- `nextBlendIn` governs are the ones previewed by playing the idle, where the normal handoff mechanism
+-- applies it and nothing needs seeding.
+Queue.arrivalBlend = function(s, state)
+    local carried = Queue.carriedStates(s, state)
+    local from = carried and carried[#carried]
+    return from and from.nextBlendIn or nil
 end
 
 Queue.preview = function(scenarioId, stateId, opts)
@@ -221,18 +256,30 @@ Queue.preview = function(scenarioId, stateId, opts)
     if not s then return false end
     local state = stateId and s.states[stateId] or nil
 
-    -- Reconstruct the props the target inherits, and hand them to whichever state's `enter` runs
-    -- first (the idle for a fidget, else the target itself) — see enter() and establishProps.
+    local viaIdle = reachedFromIdle(s, state, stateId)
+
+    -- Both of these describe what the FIRST state entered inherits, so they're computed against that
+    -- state — the idle when we route through it, the target when it plays cold.
+    --
+    -- This distinction is the whole reason an exit couldn't just be added to the fidget branch. An
+    -- exit inherits `{enter, idle}`: replaying that set and THEN playing the idle would run the idle's
+    -- prop rows twice, and would seed the exit's arrival blend onto the idle. Asked about the idle
+    -- instead, the answers are the ones that state actually wants — `{enter}`, and the enter's
+    -- `nextBlendIn` — and the idle then establishes its own props and hands the exit its own blend by
+    -- playing, through the normal mechanism. (For a fidget both readings agree, which is why the old
+    -- code was correct for the only role it covered.)
+    local first = viaIdle and s.idle or state
     local playOpts = {
         ignoreWhen       = opts and opts.ignoreWhen,
-        establishCarried = Queue.carriedStates(s, state),
+        establishCarried = Queue.carriedStates(s, first),
+        seedBlendIn      = Queue.arrivalBlend(s, first),
     }
 
-    if state and state.role == "fidget" and s.idleId and s.idleId ~= stateId then
+    if viaIdle then
         Citizen.CreateThread(function()
             if not Queue.play(scenarioId, s.idleId, nil, playOpts) then return end
-            -- Wait for the idle run to be live and its base row to have tasked; entering the fidget
-            -- makes the idle's driver thread stale, so its rows must have fired before we jump.
+            -- Wait for the idle run to be live; entering the target makes the idle's driver thread
+            -- stale, so its rows have to have fired before we jump.
             local deadline = GetGameTimer() + 3000
             while GetGameTimer() < deadline do
                 local run = Core.run.current
@@ -241,7 +288,21 @@ Queue.preview = function(scenarioId, stateId, opts)
                 end
                 Citizen.Wait(10)
             end
-            Citizen.Wait(120)
+
+            -- Then let the idle ESTABLISH itself. 120ms covers a base row tasked at t=0 being on the
+            -- ped, which is all a fidget needs — but an idle that produces a prop a second and a half
+            -- in (the bowl the stew idle fills) has not done it yet, and an exit that puts that prop
+            -- down would find nothing to put down. So wait out the idle's last prop row.
+            --
+            -- Capped, because an idle parks forever and its rows can sit anywhere on the timeline: past
+            -- the cap the preview stops being a preview. A prop later than that is the one case this
+            -- doesn't reconstruct, and it's visible (the row simply hasn't fired) rather than silent.
+            local settle = PREVIEW_SETTLE_MIN
+            for _, row in ipairs(s.idle.propRows or {}) do
+                local at = (row.at or 0) + 60
+                if at > settle then settle = at end
+            end
+            Citizen.Wait(math.min(settle, PREVIEW_SETTLE_CAP))
             Queue.go(stateId)
         end)
         return true

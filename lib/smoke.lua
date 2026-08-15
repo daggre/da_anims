@@ -935,10 +935,14 @@ cigarScenario("smoke_cigar_fem", {
 -- ONE THING DID NOT SURVIVE THE TRANSLATION, and it's worth knowing before someone watches this and
 -- calls it a bug. Upstream set `nextBlendInSpeed` per transition, so how hard the target idle blended
 -- in depended on WHERE YOU CAME FROM: into `smoke_pipe_h` that was 0.75 from a cold enter, 0.8 from
--- `smoke_pipe`, 0.5 from `smoke_pipe_e`. Here an idle declares ONE `blendIn` and every path in gets
--- it (0.75). The spread was 0.5–0.8 and I doubt it is visible, but it is a real loss of expression,
--- not an oversight: a per-edge blend override would be a new field on `transition`, and nothing else
--- in the library has ever wanted one.
+-- `smoke_pipe`, 0.5 from `smoke_pipe_e`. Here the idle declares ONE `blendIn` and every path in gets
+-- it (0.75) — which is the cold-enter value, so what's missing is only the two transition edges.
+--
+-- The ENGINE can express this again: `nextBlendIn` on the state you're LEAVING overrides the arrival
+-- blend of the state you're entering, for that one handoff (see run_cl_ctl's Run.activate). Restoring
+-- these would be `nextBlendIn = 0.8` on smoke_pipe's `to_behind_back` and `0.5` on
+-- smoke_pipe_e's — the numbers are upstream's, in plugin/smoking/lib/smoking_cl.lua. Left as-is until
+-- someone watches the three poses side by side and decides the 0.5–0.8 spread reads.
 
 local PIPE_TRANS = "amb_wander@code_human_smoking_wander@male_b@trans"
 local PIPE_IDLE  = "amb_rest@world_human_smoking@male_b"

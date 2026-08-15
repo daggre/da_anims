@@ -119,6 +119,36 @@ end
 -- Enter a state: a NEW activation. Everything keyed to the old one — the driver thread, the guard,
 -- any in-flight hook's ctx — becomes stale at this line, with no cleanup call needed.
 Run.activate = function(run, state)
+    -- ===================== the per-edge blend override =====================
+    --
+    -- `nextBlendIn` on the state we are LEAVING, spent on the state we are entering. This is
+    -- da_xanims' `nextBlendInSpeed`, which the port dropped: upstream set it per transition, so how
+    -- hard the target idle blended in depended on WHERE YOU CAME FROM.
+    --
+    -- It exists because `blendIn` is declared by the ARRIVING state and one number cannot serve two
+    -- paths in. A slow, weighty `enter` wants the idle to ease in under it (0.75); the fidget that
+    -- flicks back to that same idle a second later wants it snapped on (3.0), or the fidget's own
+    -- blendOut is overtaken by a blendIn that crawls and the ped visibly floats between poses.
+    -- Whichever value the idle declares is wrong for one of those two edges. So the SOURCE gets to
+    -- override it: `enter` says `nextBlendIn = 0.75`, the idle keeps its fast `blendIn`, and the
+    -- fidget path is untouched.
+    --
+    -- Captured HERE, not in the queue, because every way into a state comes through activate — the
+    -- queue's advance, a cross-scenario transition landing on the target's idle, a menu pick, a
+    -- hook's ctx:go. The edge is only knowable at the moment `run.state` is replaced.
+    --
+    -- ONE activation, then gone: the next activate() overwrites it (with nil, unless that state also
+    -- declared one), so it cannot leak past the handoff it was authored for.
+    local leaving = run.state
+    run.forcedBlendIn = leaving and leaving.nextBlendIn or nil
+
+    -- The editor's preview seeds the FIRST arrival, where there is no state to have left: previewing
+    -- an idle cold still has to look like the idle you'd have blended into from the enter, or the
+    -- author tunes a blend they'll never see. `Queue.preview` sets this from the predecessor it
+    -- already reconstructs props from; consumed by the first activation and never seen again.
+    if run.forcedBlendIn == nil then run.forcedBlendIn = run.seedBlendIn end
+    run.seedBlendIn = nil
+
     -- Leaving the previous state. If the queue advanced normally it has already reported
     -- `completed`; anything else that lands here is an interruption.
     Run.endState(run, "interrupted")
@@ -153,6 +183,11 @@ Run.finish = function(reason, opts)
     -- blend and snap every live row.
     Core.timeline.stopLayers(run)
 
+    -- Then hand the streamer back every anim dict this run asked for. Held for the whole run rather
+    -- than released after each TaskPlayAnim, because two rows sharing a dict would otherwise release
+    -- it out from under each other — see holdDict in timeline_cl_ctl.
+    Core.timeline.releaseDicts(run)
+
     if opts.dropProps then
         for _, name in ipairs(Core.entity.propNames()) do
             Core.entity.detachProp(name, { velocity = 0.8 })
@@ -180,8 +215,13 @@ Run.forceStop = function()
 
     -- Orphan every thread still holding an activationId, whether or not a run exists to invalidate.
     -- The driver, guard and hook threads all check theirs against the current one and bail.
+    local run = Core.run.current
     Core.nextActivation()
     Core.run.current = nil
+
+    -- The dicts that run asked for go back too: this path drops the run table, and the streamer
+    -- would otherwise hold them for the rest of the session with nobody left to release them.
+    if run then Core.timeline.releaseDicts(run) end
 
     ClearPedTasksImmediately(ped)
     ClearPedSecondaryTask(ped)

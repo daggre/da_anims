@@ -333,6 +333,8 @@ Anims.state = function()
         layers[#layers + 1] = {
             dict = l.dict, anim = l.anim, actor = l.actor,
             startedAt = l.startedAt,
+            -- What the row was really played with, `nextBlendIn` override included.
+            blendIn = l.blendIn,
             -- What's REALLY on the ped, versus what we think is.
             playing = Core.timeline.layerIsPlaying(l),
         }
@@ -365,6 +367,8 @@ Anims.state = function()
         pendingRows  = math.max(#(run.pending or {}) - (run.fired or 0), 0),
         -- How many times a `loop` state has rewound to its loop mark. 0 for everything else.
         loops        = run.loops or 0,
+        -- The blend the PREVIOUS state forced on this one's arrival rows, if it did (`nextBlendIn`).
+        forcedBlendIn = type(run.forcedBlendIn) == "number" and run.forcedBlendIn or nil,
         guard        = run.guardArmed,
         layers       = layers,
         entities     = entities,
@@ -413,7 +417,9 @@ Anims.rows = function(scenarioId, stateId)
 
     local anims = {}
     for _, r in ipairs(st.anims) do
-        anims[#anims + 1] = { at = r.at, dict = r.dict, anim = r.anim, flag = r.flag, hold = r.hold }
+        anims[#anims + 1] = { at = r.at, dict = r.dict, anim = r.anim, flag = r.flag, hold = r.hold,
+                              blendIn = r.blendIn, blendOut = r.blendOut,
+                              clearLayers = r.clearLayers }
     end
     -- The prop rows as DATA, so a test can assert on how a prop leaves the hand — a throw and a
     -- silent delete are one keystroke apart in a config and look nothing alike in game.
@@ -438,6 +444,8 @@ Anims.rows = function(scenarioId, stateId)
         await  = st.await,
         role   = st.role,
         loop   = st.loop,
+        -- The blend this state forces on whatever it hands off to (nil for most states).
+        nextBlendIn = st.nextBlendIn,
         hasOnEnd = st.onEnd ~= nil,
         -- Plain data (fidget/scenario/folder + key + label), so a test can assert on the menu a
         -- state offers without having to own the item its scenario is gated on.
@@ -485,6 +493,12 @@ exports("animsCondStats",      function() return Core.condStats() end)
 exports("animsCondStatsReset", function() return Core.condStatsReset() end)
 
 exports("animsList",       function() return Anims.list() end)
+
+-- The TAG TREE as plain data: { tag = { parent, key, label } } (src/data/tag_cl.lua, plus whatever
+-- plugins declared). A scenario's `menu` names only its tag; where that tag hangs and what it's
+-- called is answered here — so anything listing scenarios by category (the editor's import list) can
+-- resolve "pipe" to "Smoke › Pipe" without a second copy of the layout.
+exports("animsTags",       function() return Core.tags end)
 
 -- The anim editor's surface (da_dev). Plain data both ways.
 exports("animsGetRaw",         function(id) return Anims.getRaw(id) end)
