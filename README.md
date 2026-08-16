@@ -158,6 +158,11 @@ are worked examples of every feature.
 - **[docs/CONFIG.md](docs/CONFIG.md)** — the scenario config reference
 - **[docs/EXIT-AWAITS.md](docs/EXIT-AWAITS.md)** — how exits and awaits resolve
 
+## Support
+
+Questions, bug reports, or help getting set up — the **[da.dev Discord](https://discord.com/invite/JgteBpXGaA)**
+is the fastest way to reach me. GitHub issues on this repo work too.
+
 ## License
 
 [MIT](LICENSE) © daggre_actual
