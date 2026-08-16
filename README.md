@@ -1,6 +1,6 @@
 # da_anims
 
-Animation scenario system for RedM. **128 scenarios** across 17 categories, browsable
+Animation scenario system for RedM. **Over 100 scenarios** across 17 categories, browsable
 in game from a keyboard-driven menu, with availability that reacts to what your
 character is actually doing.
 
@@ -148,7 +148,7 @@ ensure da_anims
 ```
 
 `da_xanims` is deprecated and will not receive further work. Existing scenario configs
-need porting by hand; `docs/CONFIG.md` is the mapping, and the 128 scenarios in `lib/`
+need porting by hand; `docs/CONFIG.md` is the mapping, and the scenarios in `lib/`
 are worked examples of every feature.
 
 ---
