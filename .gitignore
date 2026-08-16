@@ -1,0 +1,4 @@
+# Rendered HTML copy of docs/CONFIG.md. Not tracked on purpose: two copies of the same
+# reference drift, and CONFIG.md is the one the README links and GitHub renders.
+# Regenerate it when you want a standalone/offline version.
+docs/config.html
