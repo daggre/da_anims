@@ -160,4 +160,4 @@ are worked examples of every feature.
 
 ## License
 
-See repository.
+[MIT](LICENSE) © daggre_actual
