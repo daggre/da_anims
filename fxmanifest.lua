@@ -4,7 +4,7 @@ rdr3_warning 'I acknowledge that this is a prerelease build of RedM, and I am aw
 
 author 'daggre_actual'
 description 'Animation scenario system (replaces da_xanims)'
-version '0.1'
+version '1.0.0'
 lua54 'yes'
 
 shared_scripts {
