@@ -13,6 +13,7 @@ local DANCES = {
         id = "dance_awkward", name = "Awkward", key = "a",
         dict = "script_mp@emotes@dance@awkward@a@male@unarmed@full_looped",
         intro = 2700,
+        outro = 535,
         steps = {
             { id = "spin_right",  key = "d", label = "Spin Right",      anim = "action_alt1_rf", await = 6000 },
             { id = "spin_left",   key = "a", label = "Spin Left",       anim = "action_alt1_lf", await = 6000 },
@@ -24,6 +25,7 @@ local DANCES = {
         id = "dance_carefree", name = "Carefree", key = "q",
         dict = "script_mp@emotes@dance@carefree@a@male@unarmed@full_looped",
         intro = 1800,
+        outro = 1500,
         steps = {
             { id = "kick_right",   key = "d", label = "Kick Right",        anim = "action_mid_lf",  await = 2900 },
             { id = "kick_left",    key = "a", label = "Kick Left",         anim = "action_mid_rf",  await = 2900 },
@@ -37,6 +39,7 @@ local DANCES = {
         id = "dance_confident", name = "Confident", key = "e",
         dict = "script_mp@emotes@dance@confident@a@male@unarmed@full_looped",
         intro = 2000,
+        outro = 1400,
         steps = {
             { id = "hips_right",  key = "d", label = "Hips Right",     anim = "action_alt1_lf_front", await = 3050 },
             { id = "hips_left",   key = "a", label = "Hips Left",      anim = "action_alt1_rf_back",  await = 3050 },
@@ -50,6 +53,7 @@ local DANCES = {
         id = "dance_drunk", name = "Drunk", key = "r",
         dict = "script_mp@emotes@dance@drunk@a@male@unarmed@full_looped",
         intro = 2350,
+        outro = 900,
         steps = {
             { id = "skip_back",     key = "d", label = "Skip Back",     anim = "action_alt1_rf", await = 9000 },
             { id = "skip_back_alt", key = "a", label = "Skip Back Alt", anim = "action_alt1_lf", await = 9900 },
@@ -63,6 +67,7 @@ local DANCES = {
         id = "dance_formal", name = "Formal", key = "t",
         dict = "script_mp@emotes@dance@formal@a@male@unarmed@full_looped",
         intro = 2000,
+        outro = 2000,
         steps = {
             { id = "heel_right", key = "d", label = "Click Heel Right",  anim = "action_alt1_rf", await = 2450 },
             { id = "heel_left",  key = "a", label = "Click Heel Left",   anim = "action_alt1_lf", await = 2450 },
@@ -76,6 +81,7 @@ local DANCES = {
         id = "dance_old", name = "Old", key = "y",
         dict = "script_mp@emotes@dance@old@a@male@unarmed@full_looped",
         intro = 3700,
+        outro = 3250,
         steps = {
             { id = "shuffle_right", key = "d", label = "Shuffle Right", anim = "action_alt1_rf", await = 7450 },
             -- Upstream says 740 here. Its mirror image — same dict, same shape, the other foot — says
@@ -93,6 +99,7 @@ local DANCES = {
         id = "dance_wild", name = "Wild", key = "z",
         dict = "script_mp@emotes@dance@wild@a@male@unarmed@full_looped",
         intro = 825,
+        outro = 1000,
         steps = {
             { id = "spin_leg",  key = "e", label = "Spin Right Leg", anim = "action_alt1_front_bwd", await = 3450 },
             { id = "stomps",    key = "s", label = "Stomps",         anim = "action_alt2_front_bwd", await = 4400 },
@@ -103,6 +110,7 @@ local DANCES = {
         id = "dance_wild_2", name = "Wild 2", key = "x",
         dict = "script_mp@emotes@dance@wild@b@male@unarmed@full_looped",
         intro = 1850,
+        outro = 1700,
         steps = {
             { id = "shuffle_left",  key = "a", label = "Kick Shuffle Left",  anim = "action_alt1_rf", await = 3500 },
             { id = "shuffle_right", key = "d", label = "Kick Shuffle Right", anim = "action_alt1_lf", await = 3700 },
