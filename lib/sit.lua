@@ -379,30 +379,6 @@ da_anims.scenario("sit_crate_clean_boots", {
     },
 })
 
-da_anims.scenario("kneel_attend_injured", {
-    name = "Tend to Body",
-    menu = { squat = { key = "b" } },
-    dict = "script_story@ntv3@ig@ig12_nativewapitireaction_p2",
-
-    states = {
-        enter = {
-            role  = "enter",
-            anims = { { anim = "enter_native_female", blendIn = 1.0 } },
-            next  = "idle",
-        },
-        idle = {
-            role  = "idle",
-            anims = { { anim = "loop_native_female", flag = Flag.Loop } },
-            guard = { canRun = false, canJump = false, canClimb = false },
-        },
-        exit = {
-            role  = "exit",
-            anims = { { anim = "exit_native_female" } },
-            await = "auto",
-        },
-    },
-})
-
 -- ===================== reading (prop timelines) =====================
 
 -- The two book sits. Upstream plays the `_withprop` enter with no prop in sight — the book row here

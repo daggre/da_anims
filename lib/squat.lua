@@ -4,36 +4,58 @@
 -- because they're tedious: they need a prop capability the engine doesn't have yet. See the note at
 -- the bottom of this file.
 
+da_anims.scenario("kneel_attend_injured", {
+    name = "Tend to Body",
+    menu = { squat = { key = "b" } },
+    dict = "script_story@ntv3@ig@ig12_nativewapitireaction_p2",
+    states = {
+        enter = {
+            role = "enter",
+            next = "idle",
+            anims = { { anim = "enter_native_female", blendIn = 1 } },
+        },
+        idle = {
+            role = "idle",
+            guard = { canClimb = false, canJump = false, canRun = false },
+            anims = { { anim = "loop_native_female", flag = Flag.Loop } },
+        },
+        exit = {
+            role = "exit",
+            await = 3497,
+            anims = { { anim = "exit_native_female", blendOut = 0.7 } },
+        },
+    },
+})
+
 da_anims.scenario("inspect_tracks", {
     name = "Inspect Tracks",
     menu = { squat = { key = "z" } },
     dict = "script_rc@prsn@ig@ig2_inspecttracks",
-
     states = {
         enter = {
-            role  = "enter",
-            anims = { { anim = "ig2_inspect_tracks_charles", blendIn = 1.0 } },
-            await = 600,
-            next  = "idle",
+            role = "enter",
+            next = "idle",
+            nextBlendIn = 0.5,
+            await = 1512,
+            anims = { { anim = "ig2_inspect_tracks_charles", blendIn = 1, blendOut = 0.5 } },
         },
         idle = {
-            role  = "idle",
-            anims = { { anim = "ig2_inspect_idle_charles", flag = Flag.Loop } },
-            guard = { canRun = false, canJump = false, canClimb = false },
-            menu  = {
-                { fidget = "a_a", key = "w", label = "Touch Ground"         },
-                { fidget = "a_b", key = "d", label = "Inspect Ground Right" },
-                { fidget = "a_c", key = "a", label = "Inspect Ground Left"  },
+            role = "idle",
+            guard = { canClimb = false, canJump = false, canRun = false },
+            menu = {
+                { fidget = "a_a", key = "w", label = "Touch Ground" },
+                { fidget = "a_b", key = "d", label = "Scan Right" },
+                { fidget = "a_c", key = "a", label = "Scan Left" },
             },
+            anims = { { anim = "ig2_inspect_idle_charles", flag = Flag.Loop } },
         },
-        a_a = { role = "fidget", anims = { { anim = "ig2_inspect_idle_04_charles" } } },
+        a_a = { role = "fidget", await = 11528, anims = { { anim = "ig2_inspect_idle_04_charles" } } },
         a_b = { role = "fidget", anims = { { anim = "ig2_inspect_idle_02_charles" } } },
-        a_c = { role = "fidget", await = 5100,
-                anims = { { anim = "ig2_inspect_idle_03_charles" } } },
+        a_c = { role = "fidget", await = 5100, anims = { { anim = "ig2_inspect_idle_03_charles" } } },
         exit = {
-            role  = "exit",
-            anims = { { anim = "ig2_inspect_idletostand_charles" } },
-            await = "auto",
+            role = "exit",
+            await = 1100,
+            anims = { { anim = "ig2_inspect_idletostand_charles", blendOut = 0.8 } },
         },
     },
 })
@@ -88,8 +110,8 @@ da_anims.scenario("world_human_wash_kneel_river_maleb", {
         b_l = { role = "fidget", anims = { { dict = "@idle_d", anim = "idle_l" } } },
         exit = {
             role  = "exit",
-            anims = { { dict = "@stand_exit", anim = "exit_back" } },
-            await = "auto",
+            await = 1000,
+            anims = { { dict = "@stand_exit", anim = "exit_back", blendOut = 1 } },
         },
     },
 })
@@ -141,8 +163,8 @@ da_anims.scenario("world_human_wash_kneel_river_femaleb", {
         b_l = { role = "fidget", anims = { { dict = "@idle_d", anim = "idle_l" } } },
         exit = {
             role  = "exit",
-            anims = { { dict = "@walk_exit", anim = "exit_back" } },
-            await = "auto",
+            await = 1100,
+            anims = { { dict = "@walk_exit", anim = "exit_back", blendOut = 1 } },
         },
     },
 })
@@ -184,130 +206,151 @@ local LOG_ON_GROUND = { angle = 133.5, dist = 0.708, z = -1.0, rotation = vec3(2
 local INTO_THE_FIRE = { distance = 1.8, angle = 15, settle = 3500, discard = true }
 
 da_anims.scenario("world_camp_fire_tend_sit_add_logs", {
-    name  = "Tend Fire",
-    menu  = { squat = { key = "t" }, fire = { key = "t" } },
-    dict  = "amb_camp@world_camp_fire_tend_sit@add_logs@male_a",
-    props = { log = { propset = "Firewood" }, firepoker = { propset = "Firepoker" } },
-
+    name = "Tend Fire",
+    menu = { fire = { key = "t" }, squat = { key = "t" } },
+    dict = "amb_camp@world_camp_fire_tend_sit@add_logs@male_a",
+    props = { firepoker = { propset = "Firepoker" }, log = { propset = "Firewood" } },
     states = {
-        enter = {
-            role  = "enter",
-            anims = { { dict = "@enter", anim = "enter_front" } },
-            next  = "idle",
-        },
+        enter = { role = "enter", next = "idle", anims = { { dict = "@enter", anim = "enter_front" } } },
         idle = {
-            role  = "idle",
-            anims = { { dict = "@base", anim = "base", flag = Flag.Loop } },
-            guard = { canRun = false, canJump = false, canClimb = false },
-            menu  = {
-                { fidget = "add_logs",     key = "q", label = "Add Log"              },
+            role = "idle",
+            guard = { canClimb = false, canJump = false, canRun = false },
+            menu = {
+                { fidget = "add_logs", key = "q", label = "Add Log" },
                 { fidget = "trans_a_poke", key = "w", label = "Transition to Poke Fire" },
-                { fidget = "a_a",          key = "n", label = "Scratch Neck"         },
-                { fidget = "a_b",          key = "b", label = "Wipe Brow"            },
-                { fidget = "a_c",          key = "s", label = "Stretch"              },
-                { fidget = "a_d",          key = "e", label = "Swat Smoke"           },
+                { fidget = "a_a", key = "n", label = "Scratch Neck" },
+                { fidget = "a_b", key = "b", label = "Wipe Brow" },
+                { fidget = "a_c", key = "s", label = "Stretch" },
+                { fidget = "a_d", key = "e", label = "Swat Smoke" },
             },
+            anims = { { dict = "@base", anim = "base", flag = Flag.Loop } },
         },
-
-        -- Reach for a log, put it on the fire. Five hand-written Waits upstream; five offsets here.
-        add_logs = {
-            role  = "fidget",
-            anims = { { dict = "amb_camp@world_camp_fire_tend_sit@poke_fire@male_a@transition_add_logs",
-                        anim = "transition_add_logs_alt", blendIn = 0.3, blendOut = 0.6 } },
-            props = {
-                { prop = "log", at = 0,    spawn  = LOG_ON_GROUND },
-                { prop = "log", at = 3600, attach = "Firewood"    },   -- the pickup unfreezes it
-                { prop = "log", at = 5450, detach = INTO_THE_FIRE },
-            },
-            await = 5500,
-        },
-
         a_a = { role = "fidget", anims = { { dict = "@idle_a", anim = "idle_a" } } },
         a_b = { role = "fidget", anims = { { dict = "@idle_a", anim = "idle_b" } } },
         a_c = { role = "fidget", anims = { { dict = "@idle_a", anim = "idle_c" } } },
         a_d = { role = "fidget", anims = { { dict = "@idle_b", anim = "idle_d" } } },
-
-        -- The bridge to poking: the poker arrives 2.6s in, and the RUN carries it across (the prop
-        -- diff keeps `firepoker`, which both scenarios declare — that's the banjo rule doing its job
-        -- with a stick).
-        trans_a_poke = {
-            role  = "transition",
-            to    = "world_camp_fire_tend_sit_poke_fire",
-            anims = { { dict = "@transition_poke_fire", anim = "transition_poke_fire" } },
-            props = { { prop = "firepoker", at = 2600, attach = "Firepoker" } },
+        add_logs = {
+            role = "fidget",
+            await = 5500,
+            anims = {
+                {
+                    dict = "amb_camp@world_camp_fire_tend_sit@poke_fire@male_a@transition_add_logs",
+                    anim = "transition_add_logs_alt",
+                    blendIn = 0.3,
+                    blendOut = 0.6,
+                },
+            },
+            props = {
+                {
+                    at = 0,
+                    prop = "log",
+                    spawn = LOG_ON_GROUND },
+                {
+                    at = 751,
+                    prop = "firepoker",
+                    detach = { angle = 10, discard = true, distance = 0.7, settle = 3500 },
+                },
+                { at = 3600, prop = "log", attach = "Firewood" },
+                {
+                    at = 5450,
+                    prop = "log",
+                    detach = INTO_THE_FIRE,
+                },
+            },
         },
-
+        trans_a_poke = {
+            role = "transition",
+            to = "world_camp_fire_tend_sit_poke_fire",
+            anims = { { dict = "@transition_poke_fire", anim = "transition_poke_fire" } },
+            props = { { at = 2600, prop = "firepoker", attach = "Firepoker" } },
+        },
         exit = {
-            role  = "exit",
-            anims = { { dict = "@exit", anim = "exit_back", blendIn = 1.0 } },
-            await = "auto",
+            role = "exit",
+            await = 3831,
+            anims = { { dict = "@exit", anim = "exit_back", blendIn = 1, blendOut = 0.5 } },
         },
     },
 })
 
 da_anims.scenario("world_camp_fire_tend_sit_poke_fire", {
-    name  = "Poke Fire",
-    menu  = { squat = { key = "f" }, fire = { key = "f" } },
-    dict  = "amb_camp@world_camp_fire_tend_sit@poke_fire@male_a",
-    props = { firepoker = { propset = "Firepoker" }, log = { propset = "Firewood" } },
-
+    name = "Poke Fire",
+    menu = { fire = { key = "f" }, squat = { key = "f" } },
+    dict = "amb_camp@world_camp_fire_tend_sit@poke_fire@male_a",
+    props = { firepoker = { persist = true, propset = "Firepoker" }, log = { propset = "Firewood" } },
     states = {
-        -- Enters through the OTHER scenario's anims — you sit down the same way, then lean into the
-        -- poke. Two rows, one state; upstream this was `enter` -> `intro_enter_poke`, a scaffold
-        -- state that existed purely to schedule the second anim.
         enter = {
-            role  = "enter",
+            role = "enter",
+            next = "idle",
+            await = 5510,
             anims = {
-                { at = 0,
-                  dict = "amb_camp@world_camp_fire_tend_sit@add_logs@male_a@enter",
-                  anim = "enter_front", blendIn = 1.0 },
-                { at = 3000,
-                  dict = "amb_camp@world_camp_fire_tend_sit@add_logs@male_a@transition_poke_fire",
-                  anim = "transition_poke_fire", blendIn = 1.0 },
+                {
+                    at = 0,
+                    dict = "amb_camp@world_camp_fire_tend_sit@add_logs@male_a@enter",
+                    anim = "enter_front",
+                    blendIn = 1,
+                },
+                {
+                    at = 1501,
+                    dict = "amb_camp@world_camp_fire_tend_sit@add_logs@male_a@transition_poke_fire",
+                    anim = "transition_poke_fire",
+                    blendIn = 1,
+                },
             },
-            props = { { prop = "firepoker", at = 4800, attach = "Firepoker" } },
-            await = 5200,
-            next  = "idle",
+            props = { { at = 3800, prop = "firepoker", attach = "Firepoker" } },
         },
         idle = {
-            role  = "idle",
-            anims = { { dict = "@base", anim = "base", flag = Flag.Loop } },
-            guard = { canRun = false, canJump = false, canClimb = false },
-            menu  = {
+            role = "idle",
+            guard = { canClimb = false, canJump = false, canRun = false },
+            menu = {
                 { fidget = "trans_logs", key = "t", label = "Transition to Tend Fire" },
-                { fidget = "poke_a",     key = "b", label = "Blow On Fire"   },
-                { fidget = "poke_b",     key = "q", label = "Prod Fire"      },
-                { fidget = "poke_c",     key = "s", label = "Smokey Fire"    },
-                { fidget = "poke_d",     key = "e", label = "Prod and Look"  },
+                { fidget = "poke_a", key = "b", label = "Blow On Fire" },
+                { fidget = "poke_b", key = "q", label = "Prod Fire" },
+                { fidget = "poke_c", key = "s", label = "Smokey Fire" },
+                { fidget = "poke_d", key = "e", label = "Prod and Look" },
             },
+            anims = { { dict = "@base", anim = "base", flag = Flag.Loop } },
         },
         poke_a = { role = "fidget", anims = { { dict = "@idle_a", anim = "idle_a" } } },
         poke_b = { role = "fidget", anims = { { dict = "@idle_a", anim = "idle_b" } } },
         poke_c = { role = "fidget", anims = { { dict = "@idle_a", anim = "idle_c" } } },
         poke_d = { role = "fidget", anims = { { dict = "@idle_b", anim = "idle_d" } } },
-
-        -- Drop the poker, pick up a log, put it on the fire — one timeline, two props, four offsets.
         trans_logs = {
-            role  = "transition",
-            to    = "world_camp_fire_tend_sit_add_logs",
-            anims = { { dict = "@transition_add_logs", anim = "transition_add_logs_alt",
-                        blendIn = 0.7 } },
-            props = {
-                { prop = "log",       at = 0,    spawn  = LOG_ON_GROUND },
-                { prop = "firepoker", at = 700,  detach = { distance = 0.6, angle = 10,
-                                                            settle = 3500, discard = true } },
-                { prop = "log",       at = 3500, attach = "Firewood"    },
-                { prop = "log",       at = 5500, detach = INTO_THE_FIRE },
-            },
+            role = "transition",
+            to = "world_camp_fire_tend_sit_add_logs",
             await = 5600,
+            anims = {
+                {
+                    dict = "@transition_add_logs",
+                    anim = "transition_add_logs_alt",
+                    blendIn = 0.7,
+                },
+            },
+            props = {
+                { at = 0, prop = "log", spawn = LOG_ON_GROUND },
+                {
+                    at = 751,
+                    prop = "firepoker",
+                    detach = { angle = 10, discard = true, distance = 0.7, settle = 3500 },
+                },
+                { at = 3500, prop = "log", attach = "Firewood" },
+                {
+                    at = 5500,
+                    prop = "log",
+                    detach = INTO_THE_FIRE,
+                },
+            },
         },
-
         exit = {
-            role  = "exit",
-            anims = { { dict = "@exit", anim = "exit_back", blendIn = 1.0 } },
-            props = { { prop = "firepoker", at = 500, detach = { distance = 1.2, angle = 15,
-                                                                 settle = 3500, discard = true } } },
-            await = "auto",
+            role = "exit",
+            await = 5645,
+            anims = { { dict = "@exit", anim = "exit_back", blendIn = 1, blendOut = 0.6 } },
+            props = {
+                {
+                    at = 564,
+                    prop = "firepoker",
+                    detach = { angle = 15, discard = true, distance = 1.2, settle = 13500 },
+                },
+            },
         },
     },
 })
@@ -363,8 +406,12 @@ da_anims.scenario("throw_rock", {
 
         idle = {
             role  = "idle",
-            anims = { { dict = "amb_misc@world_human_eat_apple@male_a@base", anim = "base",
-                        flag = Flag.MoveLoop } },
+            anims = { {
+                dict = "amb_misc@world_human_eat_apple@male_a@base",
+                anim = "base",
+                flag = Flag.MoveLoop,
+                taskFilter = "headneckandrightarm_filter",
+            } },
             guard = { canRun = false, canClimb = false },
             menu  = {
                 { fidget = "throw", key = "t", label = "Throw Rock" },
@@ -397,14 +444,16 @@ da_anims.scenario("throw_rock", {
             next  = "exit",
         },
 
-        -- Leaving with the rock still in hand drops it. Leaving after a throw finds nothing to drop
-        -- — the rock row is a no-op once the prop is discarded.
         exit = {
             role  = "exit",
-            anims = { { dict = "amb_misc@world_human_eat_apple@male_a@exit", anim = "exit",
-                        flag = Flag.Move } },
+            anims = { {
+                dict = "amb_misc@world_human_eat_apple@male_a@exit",
+                anim = "exit",
+                taskFilter = "headneckandrightarm_filter",
+                flag = Flag.Move,
+            } },
             props = { { prop = "rock", at = 650, detach = { velocity = 0.2, settle = 600,
-                                                            discard = true } } },
+                discard = true } } },
             await = "auto",
         },
     },
