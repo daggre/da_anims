@@ -74,7 +74,7 @@ da_anims.tags({
     -- ===== the bar (tier 4) =====
     -- Upstream hung `bar`, `bartender` and `patron` off the root as three separate folders. Two of
     -- them are the same place seen from opposite sides of the counter, so they're rooms.
-    bar       = { key = "b", label = "Bar" },
+    bar       = { key = "p", label = "Bar" },
     bartender = { parent = "bar", key = "b", label = "Behind the Bar" },
     patron    = { parent = "bar", key = "p", label = "At the Bar"     },
 
