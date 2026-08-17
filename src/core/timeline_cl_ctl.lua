@@ -177,7 +177,10 @@ local BLEND_OUT_DEFAULT = 0.5
 -- leaves the other rows playing.
 local function stopLayer(layer)
     if layer.ped and DoesEntityExist(layer.ped) then
-        StopAnimTask(layer.ped, layer.dict, layer.anim, layer.blendOut or 2.0)
+        -- `+ 0.0`: the blend-out is a FLOAT parameter and this one comes from a config, where
+        -- `blendOut = 1` is an integer in Lua 5.4. The native takes it either way and blends
+        -- wrong for the integer, so it is re-floated here the same way da_anim.ped does it.
+        StopAnimTask(layer.ped, layer.dict, layer.anim, (tonumber(layer.blendOut) or 2.0) + 0.0)
     end
 end
 
