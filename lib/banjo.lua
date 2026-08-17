@@ -209,71 +209,95 @@ da_anims.scenario("banjo", {
 -- from a duration list, not hand-spelled, exactly as they were upstream (where they generated
 -- twenty scaffold STATES each instead of twenty rows).
 local sitStates = {
-        -- FIVE STATES, ONE TIMELINE — the tier-3 gate. Upstream's sit_1 -> sit_1_upper_delay ->
-        -- sit_1_upper -> sit_1_upper_idle -> pre_idle_sit_base was five states that existed purely
-        -- to schedule four offsets. Here they're four rows and an `await`, and the `hold`/`await`
-        -- split is what makes that expressible: the sit anim plays to its natural 9.5s end while
-        -- the queue moves on at 7.6s. As separate states that needed `animDuration` and `duration`
-        -- to disagree and a chain of `next` pointers to carry the difference.
-        --
-        -- Only reached COLD (`/anims play banjo_sit`, or the root menu). Coming from the `banjo`
-        -- idle is a transition, and the transition carries these same rows — see sitDownAnims().
-        enter = {
-            role  = "enter",
-            anims = sitDownAnims(),
-            props = sitDownProps(),
-            await = SIT_DOWN_MS,
-            next  = "idle",
-        },
+    -- FIVE STATES, ONE TIMELINE — the tier-3 gate. Upstream's sit_1 -> sit_1_upper_delay ->
+    -- sit_1_upper -> sit_1_upper_idle -> pre_idle_sit_base was five states that existed purely
+    -- to schedule four offsets. Here they're four rows and an `await`, and the `hold`/`await`
+    -- split is what makes that expressible: the sit anim plays to its natural 9.5s end while
+    -- the queue moves on at 7.6s. As separate states that needed `animDuration` and `duration`
+    -- to disagree and a chain of `next` pointers to carry the difference.
+    --
+    -- Only reached COLD (`/anims play banjo_sit`, or the root menu). Coming from the `banjo`
+    -- idle is a transition, and the transition carries these same rows — see sitDownAnims().
+    enter = {
+        role  = "enter",
+        anims = sitDownAnims(),
+        props = sitDownProps(),
+        await = SIT_DOWN_MS,
+        next  = "idle",
+    },
 
-        -- One full-body row and one upper-body row — precisely the pair a ped can hold (ADR-0013).
-        -- The full-body `base` is what ENDS the sit: it replaces the still-playing sit-down anim at
-        -- SIT_DOWN_MS. The seated banjo layer is already on the arms by then (the sit-down's last
-        -- row put it there at 6600) and is re-tasked here so a cold enter and a return from a
-        -- fidget both land on it.
-        idle = {
-            role  = "idle",
-            anims = {
-                { dict = "@base", anim = "base", flag = Flag.Loop, blendIn = 0.8 },
-                { dict = SEATED, anim = "banjo_base", flag = Flag.MoveHighLoop, blendIn = 1.0 },
-            },
-            guard = { canRun = false, canJump = false, canClimb = false, canRide = false },
-            -- Filled in below, once the music has contributed its folders.
-            menu  = {},
+    -- One full-body row and one upper-body row — precisely the pair a ped can hold (ADR-0013).
+    -- The full-body `base` is what ENDS the sit: it replaces the still-playing sit-down anim at
+    -- SIT_DOWN_MS. The seated banjo layer is already on the arms by then (the sit-down's last
+    -- row put it there at 6600) and is re-tasked here so a cold enter and a return from a
+    -- fidget both land on it.
+    idle = {
+        role  = "idle",
+        anims = {
+            { dict = "@base", anim = "base", flag = Flag.Loop, blendIn = 0.8 },
+            { dict = SEATED, anim = "banjo_base", flag = Flag.MoveHighLoop, blendIn = 1.0 },
         },
+        guard = { canRun = false, canJump = false, canClimb = false, canRide = false },
+        -- Filled in below, once the music has contributed its folders.
+        menu  = {},
+    },
 
-        inspect = {
-            role  = "fidget",
-            anims = { { dict = CHAIR .. "@idle_d", anim = "idle_k", flag = Flag.MoveHigh } },
-        },
+    inspect = {
+        role  = "fidget",
+        anims = { { dict = CHAIR .. "@idle_d", anim = "idle_k", flag = Flag.MoveHigh } },
+    },
 
-        -- Standing back up is the same collapse in reverse: exit_front (full body), the seated
-        -- banjo layer holding through it, then the chair exit. Upstream: pre_stand_base ->
-        -- pre_stand_delay -> standup.
-        stand_up = {
-            role  = "transition",
-            to    = "banjo",
-            anims = {
-                { at = 0,    dict = "@stand_exit_withprop", anim = "exit_front", hold = -1 },
-                { at = 100,  dict = SEATED, anim = "banjo_base", flag = Flag.MoveHighLoop,
-                  hold = 1500, blendIn = 1.0 },
-                { at = 1600, dict = CHAIR .. "@stand_exit_withprop", anim = "exit_front",
-                  flag = Flag.MoveHighLoop, hold = 3000 },
-            },
-            await = 4600,
+    -- Standing back up is the same collapse in reverse: exit_front (full body), the seated
+    -- banjo layer holding through it, then the chair exit. Upstream: pre_stand_base ->
+    -- pre_stand_delay -> standup.
+    stand_up = {
+        role  = "transition",
+        to    = "banjo",
+        anims = {
+            { at = 0,    dict = "@stand_exit_withprop", anim = "exit_front", hold = -1 },
+            { at = 100,  dict = SEATED, anim = "banjo_base", flag = Flag.MoveHighLoop,
+                hold = 1500, blendIn = 1.0 },
+            { at = 1600, dict = CHAIR .. "@stand_exit_withprop", anim = "exit_front",
+                flag = Flag.MoveHighLoop, hold = 3000 },
         },
-        exit = {
-            role  = "exit",
-            await = "auto",
-            anims = {
-                { at = 0,    dict = "@stand_exit_withprop", anim = "exit_front", hold = -1 },
-                { at = 100,  dict = SEATED, anim = "banjo_base", flag = Flag.MoveHighLoop,
-                  hold = 1500, blendIn = 1.0 },
-                { at = 1600, dict = CHAIR .. "@stand_exit_withprop", anim = "exit_front",
-                  flag = Flag.MoveHighLoop, hold = 3000 },
+        await = 4600,
+    },
+    exit = {
+        role = "exit",
+        await = 4761,
+        anims = {
+            {
+                at = 0,
+                dict = "@stand_exit_withprop",
+                anim = "exit_front",
+                hold = -1,
+                blendOut = 0.7,
             },
-            props = { { prop = "banjo", at = 4400, detach = { discard = true, settle = 5000 } } },
+            {
+                at = 257,
+                dict = "ai_gestures@instruments@banjo@seated@male@normal",
+                anim = "banjo_base",
+                hold = 1500,
+                flag = Flag.MoveHighLoop,
+                blendIn = 1,
+            },
+            {
+                at = 1524,
+                dict = "amb_misc@prop_human_seat_chair@banjo@male_a@stand_exit_withprop",
+                anim = "exit_front",
+                hold = 3000,
+                flag = Flag.MoveHighLoop,
+                blendOut = 0.7,
+            },
         },
+        props = {
+            {
+                at = 4628,
+                prop = "banjo",
+                detach = { discard = true, distance = -0.1, settle = 5000, velocity = -1.5 },
+            },
+        },
+    },
 }
 
 -- The songs and the styles, as fidgets of the sit itself: playing one does not change scenario, so
@@ -290,7 +314,7 @@ sitStates.idle.menu = {
 
 da_anims.scenario("banjo_sit", {
     name   = "Sit With Banjo",
-    menu   = { music = { key = "s" } },
+    -- menu   = { music = { key = "s" } },
     when   = { has_banjo = true },
     dict   = SIT,
     props  = { banjo = { propset = "Banjo" } },

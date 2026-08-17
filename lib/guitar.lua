@@ -31,7 +31,6 @@ Propset.Guitar = {
 local WANDER  = "amb_wander@world_human_guitar_wander@male_a@base"
 local SIT     = "amb_misc@world_human_sit_guitar@male_a"
 local PICKUP  = "amb_misc@world_human_guitar_pickup@male_a"
-local PUTDOWN = "amb_misc@world_human_guitar_putdown@male_a"
 local CHAIR   = "amb_misc@prop_human_seat_chair@guitar@male_a"
 local PLAYING = "amb_misc@world_human_guitar@sober@playing@male_a"
 
@@ -56,7 +55,7 @@ local PLAYING = "amb_misc@world_human_guitar@sober@playing@male_a"
 -- accreted onto it.
 local function sitDownAnims()
     return {
-        { dict = SIT .. "@stand_enter_withprop", anim = "enter_back_rf", hold = -1, blendIn = 1.0 },
+        { dict = SIT .. "@stand_enter_withprop", anim = "enter_back_rf", hold = -1, blendIn = 1.0, clearLayers = true },
     }
 end
 
@@ -148,6 +147,10 @@ da_anims.scenario("guitar", {
         },
         exit = {
             role = "exit",
+            await = 550,
+            anims = { { dict = "amb_work@world_human_pitch_fork_putdown@male_a@stand_exit", anim = "exit_front",
+                flag = Flag.Move, blendIn = 0.9, blendOut = 0.9, }, },
+            props = { { at = 300, prop = "guitar", detach = { discard = true, settle = 5000 } } },
         }
     },
 })
@@ -193,10 +196,26 @@ local sitStates = {
         },
 
         exit = {
-            role  = "exit",
-            anims = { { dict = "@stand_exit_withprop", anim = "exit_front" } },
-            props = { { prop = "guitar", at = 3600, discard = true } },
-            await = "auto",
+            role = "exit",
+            await = 4192,
+            anims = {
+                { at = 0, dict = "@stand_exit_withprop", anim = "exit_front" },
+                {
+                    at = 3134,
+                    dict = "amb_work@world_human_pitch_fork_putdown@male_a@stand_exit",
+                    anim = "exit_front",
+                    flag = Flag.Move,
+                    blendIn = 0.9,
+                    blendOut = 0.9,
+                },
+            },
+            props = {
+                {
+                    at = 3450,
+                    prop = "guitar",
+                    detach = { discard = true, distance = -0.1, settle = 5000, velocity = -1 },
+                },
+            },
         },
 }
 
@@ -219,7 +238,7 @@ sitStates.idle.menu = {
 
 da_anims.scenario("guitar_sit", {
     name   = "Sit With Guitar",
-    menu   = { music = { key = "s" } },
+    -- menu   = { music = { key = "s" } },
     when   = { has_guitar = true },
     dict   = SIT,
     props  = { guitar = { propset = "Guitar" } },
@@ -259,9 +278,13 @@ local standStates = {
 
     exit = {
         role  = "exit",
-        anims = { { dict = PUTDOWN .. "@stand_exit", anim = "exit_front" } },
-        props = { { prop = "guitar", at = 0, discard = true } },
-        await = "auto",
+        anims = { { dict = CHAIR .. "@stand_exit_withprop", anim = "exit_front",
+                    flag = Flag.MoveHigh } },
+        props = {
+            { prop = "guitar", at = 1000, attach = "Guitar" },
+            { at = 3000, prop = "guitar", detach = { discard = true, settle = 5000 } },
+        },
+        await = 3200,
     },
 }
 
