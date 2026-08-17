@@ -49,194 +49,936 @@ da_anims.scenario("point", {
 -- `da_anims.gesture(id, name, tags, cfg)` (see api_cl_ctl) builds the one-anim-no-idle scenario
 -- these all are. It runs at load and leaves no function behind in the registered scenario.
 
-local gesture = da_anims.gesture
-
-local ARTHUR = "ai_gestures@arthur@standing@speaker"
-local JOHN   = "ai_gestures@john@standing@speaker"
-local MALE   = "ai_gestures@gen_male@standing@speaker"
-local FEMALE = "ai_gestures@gen_female@standing@speaker"
-local BH_R   = "ai_gestures@gen_male@standing@silent@script@bounty_hunters@rt_hand"
-local BH_L   = "ai_gestures@gen_male@standing@silent@script@bounty_hunters@lt_hand"
-
-local RIGHT_ARM = "headneckandrightarm_filter"
-local LEFT_ARM  = "headneckandleftarm_filter"
-
 -- ----- talk: negative -----
 
-gesture("gesticulate_angry_punctuate1", "Open arms", { talk_negative = "q" }, {
-    dict = "ai_gestures@arthur@standing@speaker@rt_hand", anim = "aggressive_punctuate_f_001",
+da_anims.scenario("gesticulate_angry_punctuate1", {
+    name = "Open arms",
+    menu = { talk_negative = { key = "q" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker@rt_hand",
+    states = {
+        enter = {
+            role = "enter",
+            await = 943,
+            anims = {
+                {
+                    anim = "aggressive_punctuate_f_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.7,
+                },
+            },
+        },
+    },
 })
 
-gesture("gesticulate_apology", "My Bad", { talk_negative = "b" }, {
-    dict = "ai_gestures@arthur@standing@speaker@rt_hand", anim = "mild_apologies_f_001",
+da_anims.scenario("gesticulate_apology", {
+    name = "My Bad",
+    menu = { talk_negative = { key = "b" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker@rt_hand",
+    states = {
+        enter = {
+            role = "enter",
+            await = 1638,
+            anims = {
+                {
+                    anim = "mild_apologies_f_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 0.9,
+                    blendOut = 0.7,
+                },
+            },
+        },
+    },
 })
 
-gesture("gesticulate_point_disagree", "Wait, No", { talk_negative = "w" }, {
-    dict = "ai_gestures@arthur@standing@speaker@rt_hand@prop_rt", anim = "stern_punctuate_f_001",
+da_anims.scenario("gesticulate_point_disagree", {
+    name = "Wait, No",
+    menu = { talk_negative = { key = "w" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker@rt_hand@prop_rt",
+    states = {
+        enter = {
+            role = "enter",
+            await = 1800,
+            anims = {
+                {
+                    anim = "stern_punctuate_f_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.7,
+                },
+            },
+        },
+    },
 })
 
-gesture("gesture_angry_point", "Angry Point", { talk_negative = "x" }, {
-    dict = ARTHUR, anim = "angry_point_r_002", taskFilter = RIGHT_ARM })
+da_anims.scenario("gesture_angry_point", {
+    name = "Angry Point",
+    menu = { talk_negative = { key = "x" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 2000,
+            anims = {
+                {
+                    anim = "angry_point_r_002",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
+        },
+    },
+})
 
-gesture("gesture_move_along", "Go Away", { talk_negative = "g" }, {
-    dict = ARTHUR, anim = "annoyed_dismiss_l_003", taskFilter = LEFT_ARM })
+da_anims.scenario("gesture_move_along", {
+    name = "Go Away",
+    menu = { talk_negative = { key = "g" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 920,
+            anims = {
+                {
+                    anim = "annoyed_dismiss_l_003",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.5,
+                    taskFilter = "upperbodyfeathered_norightarm_filter",
+                },
+            },
+        },
+    },
+})
 
-gesture("gesture_subtle_left", "On One Hand", { talk_negative = "1", talk_positive = "1" }, {
-    dict = ARTHUR, anim = "confused_punctuate_l_002", await = { auto = 0.6 } })
+da_anims.scenario("gesture_subtle_left", {
+    name = "On One Hand",
+    menu = { talk_negative = { key = "1" }, talk_positive = { key = "1" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 2200,
+            anims = {
+                {
+                    anim = "confused_punctuate_l_002",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.8,
+                    taskFilter = "headneckandleftarm_filter",
+                },
+            },
+        },
+    },
+})
 
-gesture("gesture_subtle_right", "On The Other Hand", { talk_negative = "2", talk_positive = "2" }, {
-    dict = ARTHUR, anim = "confused_punctuate_r_002", await = { auto = 0.6 } })
+da_anims.scenario("gesture_subtle_right", {
+    name = "On The Other Hand",
+    menu = { talk_negative = { key = "2" }, talk_positive = { key = "2" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 1700,
+            anims = {
+                {
+                    anim = "confused_punctuate_r_002",
+                    flag = Flag.MoveHigh,
+                    blendIn = 0.7,
+                    blendOut = 0.9,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
+        },
+    },
+})
 
-gesture("gesture_defeated", "Give up", { talk_negative = "a" }, {
-    dict = ARTHUR, anim = "frustrated_punctuate_f_006"})
+da_anims.scenario("gesture_defeated", {
+    name = "Give up",
+    menu = { talk_negative = { key = "a" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 1003,
+            anims = {
+                {
+                    anim = "frustrated_punctuate_f_006",
+                    flag = Flag.MoveHigh,
+                    blendIn = 0.7,
+                    blendOut = 0.7,
+                },
+            },
+        },
+    },
+})
 
--- The handful with no `condition` upstream keep the default gate: on foot only.
-gesture("gesture_confused", "Confused", { talk_negative = "z", react = "z" }, {
-    dict = "ai_gestures@gen_female@standing@no_english", anim = "guarma_confused_what_f_002",
-    when = {} })
+da_anims.scenario("gesture_confused", {
+    name = "Confused",
+    menu = { react = { key = "z" }, talk_negative = { key = "z" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@gen_female@standing@no_english",
+    states = {
+        enter = {
+            role = "enter",
+            await = 748,
+            anims = {
+                {
+                    anim = "guarma_confused_what_f_002",
+                    flag = Flag.MoveHigh,
+                    blendIn = 0.7,
+                    blendOut = 0.7,
+                },
+            },
+        },
+    },
+})
 
-gesture("gesture_disagree", "Not Part Of This", { talk_negative = "v" }, {
-    dict = ARTHUR, anim = "negative_disagree_f_001"})
+da_anims.scenario("gesture_disagree", {
+    name = "Not Part Of This",
+    menu = { talk_negative = { key = "c" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 2805,
+            anims = {
+                {
+                    anim = "negative_disagree_f_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.7,
+                },
+            },
+        },
+    },
+})
 
-gesture("gesture_point_self", "Point Self", { talk_negative = "3" }, {
-    dict = JOHN, anim = "john_negative_pointself_r_001", taskFilter = RIGHT_ARM })
+da_anims.scenario("gesture_point_self", {
+    name = "Point Self",
+    menu = { talk_negative = { key = "3" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@john@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 2771,
+            anims = {
+                {
+                    anim = "john_negative_pointself_r_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 0.6,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
+        },
+    },
+})
 
-gesture("gesture_dismiss", "Nod Disbelief", { talk_negative = "d" }, {
-    dict = ARTHUR, anim = "frustrated_dismiss_r_001", taskFilter = RIGHT_ARM })
+da_anims.scenario("gesture_dismiss", {
+    name = "Nod Disbelief",
+    menu = { talk_negative = { key = "d" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 3275,
+            anims = {
+                {
+                    anim = "frustrated_dismiss_r_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.7,
+                    taskFilter = "upperbodyfeathered_noleftarm_partialhead_filter",
+                },
+            },
+        },
+    },
+})
 
-gesture("gesture_pleading", "Explain Pleading", { talk_negative = "4" }, {
+da_anims.scenario("gesture_pleading", {
+    name = "Explain Pleading",
+    menu = { talk_negative = { key = "4" } },
+    when = { onMount = allow },
     dict = "script_story@trn1@ig@trn1_walk_and_talk",
-    anim = "athr_dtch_02_desperate_foolish_dutch"})
+    states = {
+        enter = {
+            role = "enter",
+            await = 3886,
+            anims = {
+                {
+                    anim = "athr_dtch_02_desperate_foolish_dutch",
+                    flag = Flag.MoveHigh,
+                    blendIn = 0.7,
+                    blendOut = 0.4,
+                },
+                {
+                    at = 1894,
+                    anim = "athr_dtch_02_desperate_foolish_dutch",
+                    flag = Flag.MoveHigh,
+                    blendIn = 0.7,
+                    blendOut = 1.1,
+                },
+            },
+        },
+    },
+})
 
-gesture("gesticulate_defensive_appease", "Appease", { talk_negative = "e" }, {
-    dict = ARTHUR, anim = "defensive_appease_f_001"})
-
--- ----- talk: positive -----
-
-gesture("gesticulate_neutral_appease", "Hands Explain", { talk_positive = "q" }, {
-    dict = ARTHUR, anim = "neutral_appease_f_003"})
-
-gesture("gesticulate_point_defer", "Point Defer", { talk_positive = "d" }, {
-    dict = "ai_gestures@arthur@standing@speaker@rt_hand@prop_rt", anim = "neutral_punctuate_r_018",
-    taskFilter = RIGHT_ARM })
-
-gesture("gesture_thank", "Thank you!", { talk_positive = "t" }, {
-    dict = MALE, anim = "thank_you_f_002"})
-
-gesture("gesture_punctuate1", "Punctuate Quick", { talk_positive = "w" }, {
-    dict = ARTHUR, anim = "positive_punctuate_r_010", taskFilter = RIGHT_ARM })
-
-gesture("gesture_pointdown", "Point Down", { talk_positive = "a" }, {
-    dict = ARTHUR, anim = "stern_pointdown_l_001", taskFilter = LEFT_ARM, await = { auto = 0.4 }})
-
-gesture("gesture_lefthand", "Explain Left", { talk_positive = "e" }, {
-    dict = ARTHUR, anim = "stern_punctuate_l_002", taskFilter = LEFT_ARM })
-
-gesture("gesture_righthand", "Explain Right", { talk_positive = "r" }, {
-    dict = ARTHUR, anim = "stern_punctuate_r_002", taskFilter = RIGHT_ARM })
-
-gesture("gesture_right_tilthead", "Gesture Right Linger", { talk_positive = "z" }, {
-    dict = ARTHUR, anim = "stern_punctuate_r_006", taskFilter = RIGHT_ARM })
+da_anims.scenario("gesticulate_defensive_appease", {
+    name = "Appease",
+    menu = { talk_negative = { key = "e" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 926,
+            anims = {
+                {
+                    anim = "defensive_appease_f_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.5,
+                },
+            },
+        },
+    },
+})
 
 -- The long one: seven seconds of walk-and-talk, and the only gesture on plain `Move` (it keeps the
 -- lower spine, so the walk reads differently).
-gesture("longgesture_finger_right", "Right Pointer Long", { talk_positive = "v" }, {
-    dict = "script_story@sen1@ig@ig1_walk_to_horses", anim = "josiah_walk'n'talk",
-    flag = Flag.Move, taskFilter = RIGHT_ARM, when = {} })
+da_anims.scenario("longgesture_finger_right", {
+    name = "Right Pointer Long",
+    menu = { talk_negative = { key = "v" } },
+    when = { onMount = allow},
+    dict = "script_story@sen1@ig@ig1_walk_to_horses",
+    states = {
+        enter = {
+            role = "enter",
+            await = 7700,
+            anims = {
+                {
+                    anim = "josiah_walk'n'talk",
+                    flag = Flag.Move,
+                    blendIn = 1,
+                    blendOut = 0.7,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
+        },
+    },
+})
+
+-- ----- talk: positive -----
+
+da_anims.scenario("gesticulate_neutral_appease", {
+    name = "Hands Explain",
+    menu = { talk_positive = { key = "q" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 2300,
+            anims = { { anim = "neutral_appease_f_003", flag = Flag.MoveHigh, blendIn = 1 } },
+        },
+    },
+})
+
+da_anims.scenario("gesticulate_point_defer", {
+    name = "Point Defer",
+    menu = { talk_positive = { key = "d" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker@rt_hand@prop_rt",
+    states = {
+        enter = {
+            role = "enter",
+            await = 1400,
+            anims = {
+                {
+                    anim = "neutral_punctuate_r_018",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.9,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
+        },
+    },
+})
+
+da_anims.scenario("gesture_thank", {
+    name = "Thank you!",
+    menu = { talk_positive = { key = "t" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@gen_male@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 2600,
+            anims = { { anim = "thank_you_f_002", flag = Flag.MoveHigh, blendIn = 1, blendOut = 0.5 } },
+        },
+    },
+})
+
+da_anims.scenario("gesture_punctuate1", {
+    name = "Punctuate Quick",
+    menu = { talk_positive = { key = "w" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 1000,
+            anims = {
+                {
+                    anim = "positive_punctuate_r_010",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
+        },
+    },
+})
+
+da_anims.scenario("gesture_pointdown", {
+    name = "Point Down",
+    menu = { talk_positive = { key = "a" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = { auto = 0.4 },
+            anims = {
+                {
+                    anim = "stern_pointdown_l_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    taskFilter = "headneckandleftarm_filter",
+                },
+            },
+        },
+    },
+})
+
+da_anims.scenario("gesture_lefthand", {
+    name = "Explain Left",
+    menu = { talk_positive = { key = "e" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 2700,
+            anims = {
+                {
+                    anim = "stern_punctuate_l_002",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.8,
+                    taskFilter = "headneckandleftarm_filter",
+                },
+            },
+        },
+    },
+})
+
+da_anims.scenario("gesture_righthand", {
+    name = "Explain Right",
+    menu = { talk_positive = { key = "r" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 2700,
+            anims = {
+                {
+                    anim = "stern_punctuate_r_002",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.8,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
+        },
+    },
+})
+
+da_anims.scenario("gesture_right_tilthead", {
+    name = "Gesture Right Linger",
+    menu = { talk_positive = { key = "z" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 2300,
+            anims = {
+                {
+                    anim = "stern_punctuate_r_006",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.7,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
+        },
+    },
+})
 
 -- ----- react -----
 
-gesture("react_disgusted", "Scowl Scoff", { react = "x" }, {
-    dict = "ai_react@react_look_layers@base_emotions@generic@male_a@idle_b", anim = "idle_e",
+da_anims.scenario("gesture_shrug", {
+    name = "Shrug",
+    menu = { react = { key = "s" }, talk_negative = { key = "s" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@john@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 800,
+            anims = {
+                {
+                    anim = "john_neutral_shrug_f_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.9,
+                },
+            },
+        },
+    },
 })
 
-gesture("gesture_shrug", "Shrug", { react = "s", talk_negative = "s" }, {
-    dict = JOHN, anim = "john_neutral_shrug_f_001"})
+da_anims.scenario("gesture_shrug_stern", {
+    name = "Stern Shrug",
+    menu = { react = { key = "t" }, talk_negative = { key = "t" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@gen_female@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 839,
+            anims = {
+                {
+                    anim = "stern_shrug_f_001",
+                    flag = Flag.Move,
+                    blendIn = 0.9,
+                    blendOut = 0.7,
+                    taskFilter = "upperbodyfixup_filter",
+                },
+            },
+        },
+    },
+})
 
-gesture("gesture_shrug_stern", "Stern Shrug", { react = "t", talk_negative = "t" }, {
-    dict = FEMALE, anim = "stern_shrug_f_001"})
+da_anims.scenario("gesture_disbelief", {
+    name = "Disbelief",
+    menu = { react = { key = "d" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@arthur@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 3394,
+            anims = {
+                {
+                    anim = "frustrated_disbelieve_l_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.7,
+                    taskFilter = "headandneckonly_filter",
+                },
+            },
+        },
+    },
+})
 
-gesture("gesture_disbelief", "Disbelief", { react = "d" }, {
-    dict = ARTHUR, anim = "frustrated_disbelieve_l_001"})
+da_anims.scenario("gesture_nod_positive", {
+    name = "Nod Agree",
+    menu = { react = { key = "n" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@gen_male@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 1329,
+            anims = {
+                {
+                    anim = "positive_nod_f_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 0.9,
+                    blendOut = 1.5,
+                    taskFilter = "headandneckonly_filter",
+                },
+            },
+        },
+    },
+})
 
--- No `await`: the queue blocks until the anim itself finishes (the default), which is the honest
--- answer for a nod nobody timed.
-gesture("gesture_nod_positive", "Nod Agree", { react = "n" }, {
-    dict = MALE, anim = "positive_nod_f_001" })
+da_anims.scenario("gesture_headshake_empathetic", {
+    name = "Head Shake",
+    menu = { react = { key = "q" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@gen_male@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 3400,
+            anims = {
+                {
+                    anim = "empathise_headshake_f_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.7,
+                    taskFilter = "headandneckonly_filter",
+                },
+            },
+        },
+    },
+})
 
-gesture("gesture_headshake_empathetic", "Head Shake", { react = "q" }, {
-    dict = MALE, anim = "empathise_headshake_f_001", taskFilter = "headonly_filter" })
+da_anims.scenario("gesture_stop", {
+    name = "Stop",
+    menu = { react = { key = "f" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@gen_male@standing@silent",
+    states = {
+        enter = {
+            role = "enter",
+            await = 1800,
+            anims = {
+                {
+                    anim = "silent_defensive_punctuate_l_002",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.9,
+                    taskFilter = "headneckandleftarm_filter",
+                },
+            },
+        },
+    },
+})
 
-gesture("gesture_stop", "Stop", { react = "f" }, {
-    dict = "ai_gestures@gen_male@standing@silent", anim = "silent_defensive_punctuate_l_002",
-    taskFilter = LEFT_ARM })
-
-gesture("shush", "Shush", { react = "r" }, {
-    dict = "script_mp@emotes@hush_your_mouth@male@unarmed@full", anim = "fullbody_alt_2",
-    when = {} })
+da_anims.scenario("shush", {
+    name = "Shush",
+    menu = { react = { key = "r" } },
+    when = { onMount = allow},
+    dict = "script_mp@emotes@hush_your_mouth@male@unarmed@full",
+    states = {
+        enter = {
+            role = "enter",
+            await = 1300,
+            anims = { { anim = "fullbody_alt_2", flag = Flag.MoveHigh, blendIn = 1, blendOut = 1.1 } },
+        },
+    },
+})
 
 -- ----- signals -----
 
-gesture("signal_stop_point_r", "Stop, Point", { signal_right = "s" }, {
-    dict = BH_R, anim = "bh_that_way_l_001", taskFilter = RIGHT_ARM })
+da_anims.scenario("signal_stop_point_r", {
+    name = "Stop, Point",
+    menu = { signal_right = { key = "s" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@gen_male@standing@silent@script@bounty_hunters@rt_hand",
+    states = {
+        enter = {
+            role = "enter",
+            await = 3100,
+            anims = {
+                {
+                    anim = "bh_that_way_l_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 1.2,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
+        },
+    },
+})
 
--- Same anim as above, cut short: the point never lands, so it reads as a flat "stop".
-gesture("signal_stop_r", "Stop", { signal_right = "x" }, {
-    dict = BH_R, anim = "bh_that_way_l_001", taskFilter = RIGHT_ARM })
+da_anims.scenario("signal_stop_r", {
+    name = "Stop",
+    menu = { signal_right = { key = "x" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@gen_male@standing@silent@script@bounty_hunters@rt_hand",
+    states = {
+        enter = {
+            role = "enter",
+            await = 1100,
+            anims = {
+                {
+                    anim = "bh_that_way_l_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.9,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
+        },
+    },
+})
 
-gesture("signal_point_r", "Point", { signal_right = "e" }, {
-    dict = BH_R, anim = "bh_that_way_l_002", taskFilter = RIGHT_ARM })
+da_anims.scenario("signal_point_r", {
+    name = "Point",
+    menu = { signal_right = { key = "e" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@gen_male@standing@silent@script@bounty_hunters@rt_hand",
+    states = {
+        enter = {
+            role = "enter",
+            await = 2800,
+            anims = {
+                {
+                    anim = "bh_that_way_l_002",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 1.2,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
+        },
+    },
+})
 
-gesture("signal_stop_point_l", "Stop, Point", { signal_left = "s" }, {
-    dict = BH_L, anim = "bh_that_way_r_001", taskFilter = LEFT_ARM })
+da_anims.scenario("signal_come_here", {
+    name = "Come Here",
+    menu = { signal_right = { key = "q" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@john@standing@speaker",
+    states = {
+        enter = {
+            role = "enter",
+            await = 1300,
+            anims = {
+                {
+                    anim = "john_neutral_comehere_r_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
+        },
+    },
+})
 
-gesture("signal_stop_l", "Halt", { signal_left = "z" }, {
-    dict = BH_L, anim = "bh_that_way_r_001", taskFilter = LEFT_ARM })
-
-gesture("signal_point_l", "Point", { signal_left = "e" }, {
-    dict = BH_L, anim = "bh_that_way_r_002", taskFilter = LEFT_ARM })
-
-gesture("signal_come_here", "Come Here", { signal_right = "q" }, {
-    dict = JOHN, anim = "john_neutral_comehere_r_001", taskFilter = RIGHT_ARM })
-
-gesture("nod_point_back_right", "Nod Back Right", { signal_right = "d" }, {
-    dict = MALE, anim = "neutral_nod_br_001", taskFilter = RIGHT_ARM, when = {} })
-
-gesture("nod_point_back_left", "Nod Back Left", { signal_left = "d" }, {
-    dict = MALE, anim = "neutral_nod_bl_001", taskFilter = LEFT_ARM, when = {} })
-
--- The herding signals are saddle anims. They play on foot too (upstream allowed it), and they're
--- what you actually use to move cattle.
-gesture("herding_point_right", "Point Right", { signal_right = "1" }, {
-    dict = "veh_horseback@seat_saddle@generic@herding@point@1h@right", anim = "right_hand_point_01",
-    blendIn = 0.5, taskFilter = RIGHT_ARM })
-
-gesture("herding_point_left", "Point Left", { signal_left = "1" }, {
-    dict = "veh_horseback@seat_saddle@generic@herding@point@1h@left", anim = "left_hand_point_01",
-    blendIn = 0.5, taskFilter = LEFT_ARM })
+da_anims.scenario("herding_point_right", {
+    name = "Point Right",
+    menu = { signal_right = { key = "1" } },
+    dict = "veh_horseback@seat_saddle@generic@herding@point@1h@right",
+    when = { onMount = allow },
+    states = {
+        enter = {
+            role = "enter",
+            await = 2466,
+            anims = {
+                {
+                    anim = "right_hand_point_01",
+                    flag = Flag.MoveHigh,
+                    blendIn = 0.9,
+                    blendOut = 0.9,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
+        },
+    },
+})
 
 -- Upstream also had `hasPrimaryLongarm = false` on this one (don't wave a rifle around to signal
 -- "onward"). That keyword doesn't exist yet — issue 06 deletes da_xanims' hard-coded weapon-hash
 -- tables and re-derives the categories from da_lib/data, which arrives with tier 3. Until then the
 -- signal is offered whatever you're holding.
-gesture("signal_onward", "Forward, High", { signal_right = "t" }, {
-    dict = "veh_horseback@seat_saddle@generic@herding@point@1h@front", anim = "right_hand_point_01",
-    taskFilter = RIGHT_ARM,
-    when = { onMount = allow, hasWeapon = allow,
-             hasPrimaryWeapon = allow, hasSecondaryWeapon = allow } })
+da_anims.scenario("signal_onward", {
+    name = "Forward, High",
+    menu = { signal_right = { key = "t" } },
+    when = { hasPrimaryWeapon = allow, hasSecondaryWeapon = allow, hasWeapon = allow, onMount = allow },
+    dict = "veh_horseback@seat_saddle@generic@herding@point@1h@front",
+    states = {
+        enter = {
+            role = "enter",
+            await = 1100,
+            anims = {
+                {
+                    anim = "right_hand_point_01",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 1,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
+        },
+    },
+})
 
-gesture("left_hand_whip", "Forward, Low", { signal_right = "f" }, {
-    dict = "veh_horseback@seat_saddle@generic@herding@whip@1h@front", anim = "left_hand_whip_01",
-    taskFilter = "bonemask_head_neck_and_arms",
-    when = { onMount = true } })
+da_anims.scenario("left_hand_whip", {
+    name = "Forward, Low",
+    menu = { signal_right = { key = "f" } },
+    when = { onMount = true },
+    dict = "veh_horseback@seat_saddle@generic@herding@whip@1h@front",
+    states = {
+        enter = {
+            role = "enter",
+            await = 1400,
+            anims = {
+                {
+                    anim = "left_hand_whip_01",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 1.2,
+                    taskFilter = "bonemask_head_neck_and_arms",
+                },
+            },
+        },
+    },
+})
+
+da_anims.scenario("signal_stop_point_l", {
+    name = "Stop, Point",
+    menu = { signal_left = { key = "s" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@gen_male@standing@silent@script@bounty_hunters@lt_hand",
+    states = {
+        enter = {
+            role = "enter",
+            await = 3100,
+            anims = {
+                {
+                    anim = "bh_that_way_r_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 1.2,
+                    taskFilter = "headneckandleftarm_filter",
+                },
+            },
+        },
+    },
+})
+
+da_anims.scenario("signal_stop_l", {
+    name = "Halt",
+    menu = { signal_left = { key = "z" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@gen_male@standing@silent@script@bounty_hunters@lt_hand",
+    states = {
+        enter = {
+            role = "enter",
+            await = 1100,
+            anims = {
+                {
+                    anim = "bh_that_way_r_001",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.9,
+                    taskFilter = "headneckandleftarm_filter",
+                },
+            },
+        },
+    },
+})
+
+da_anims.scenario("signal_point_l", {
+    name = "Point",
+    menu = { signal_left = { key = "e" } },
+    when = { onMount = allow },
+    dict = "ai_gestures@gen_male@standing@silent@script@bounty_hunters@lt_hand",
+    states = {
+        enter = {
+            role = "enter",
+            await = 3125,
+            anims = {
+                {
+                    anim = "bh_that_way_r_002",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    blendOut = 0.9,
+                    taskFilter = "headneckandleftarm_filter",
+                },
+            },
+        },
+    },
+})
+
+da_anims.scenario("herding_point_left", {
+    name = "Point Left",
+    menu = { signal_left = { key = "1" } },
+    when = { onMount = allow },
+    dict = "veh_horseback@seat_saddle@generic@herding@point@1h@left",
+    states = {
+        enter = {
+            role = "enter",
+            await = 6212,
+            anims = {
+                {
+                    anim = "left_hand_point_01",
+                    flag = Flag.MoveHigh,
+                    blendIn = 0.9,
+                    blendOut = 0.9,
+                    taskFilter = "headneckandleftarm_filter",
+                },
+            },
+        },
+    },
+})
 
 -- ===================== rock paper scissors =====================
 
 local RPS = "script_mp@emotes@rock_paper_scissors@male@unarmed@full"
 
-gesture("rps_rock",     "Rock",     { rock_paper_scissors = "r" }, { dict = RPS, anim = "fullbody"      })
-gesture("rps_paper",    "Paper",    { rock_paper_scissors = "q" }, { dict = RPS, anim = "fullbody_alt1" })
-gesture("rps_scissors", "Scissors", { rock_paper_scissors = "s" }, { dict = RPS, anim = "fullbody_alt2" })
+da_anims.scenario("rps_rock", {
+    name = "Rock",
+    menu = { rock_paper_scissors = { key = "r" } },
+    when = { onMount = allow },
+    dict = "script_mp@emotes@rock_paper_scissors@male@unarmed@full",
+    states = {
+        enter = {
+            role = "enter",
+            await = 3000,
+            anims = { { anim = "fullbody", flag = Flag.MoveHigh, blendIn = 1 } },
+        },
+    },
+})
+
+da_anims.scenario("rps_paper", {
+    name = "Paper",
+    menu = { rock_paper_scissors = { key = "q" } },
+    when = { onMount = allow },
+    dict = "script_mp@emotes@rock_paper_scissors@male@unarmed@full",
+    states = {
+        enter = {
+            role = "enter",
+            await = 3000,
+            anims = { { anim = "fullbody_alt1", flag = Flag.MoveHigh, blendIn = 1 } },
+        },
+    },
+})
+
+da_anims.scenario("rps_scissors", {
+    name = "Scissors",
+    menu = { rock_paper_scissors = { key = "s" } },
+    when = { onMount = allow },
+    dict = "script_mp@emotes@rock_paper_scissors@male@unarmed@full",
+    states = {
+        enter = {
+            role = "enter",
+            await = 2900,
+            anims = { { anim = "fullbody_alt2", flag = Flag.MoveHigh, blendIn = 1 } },
+        },
+    },
+})
 
 -- "Ready" is a scenario with NO animation at all — its enter and exit are empty and its idle just
 -- parks you somewhere the in-scenario menu is the three throws. It's a menu that happens to be a
@@ -244,23 +986,35 @@ gesture("rps_scissors", "Scissors", { rock_paper_scissors = "s" }, { dict = RPS,
 da_anims.scenario("rps", {
     name = "Ready",
     menu = { rock_paper_scissors = { key = "z" } },
-    when = MOUNTED,
-    dict = RPS,
-
+    when = { onMount = allow },
+    dict = "script_mp@emotes@rock_paper_scissors@male@unarmed@full",
     states = {
-        enter = { role = "enter", anims = {}, next = "idle" },
-        idle  = {
-            role  = "idle",
-            anims = {},
-            menu  = {
-                { fidget = "rock",     key = "r", label = "Rock"     },
-                { fidget = "paper",    key = "q", label = "Paper"    },
+        enter = { role = "enter", next = "idle", anims = {} },
+        idle = {
+            role = "idle",
+            await = 1,
+            menu = {
+                { fidget = "rock", key = "r", label = "Rock" },
+                { fidget = "paper", key = "q", label = "Paper" },
                 { fidget = "scissors", key = "s", label = "Scissors" },
             },
+            anims = { { anim = "", flag = Flag.MoveHigh, clearLayers = true } },
         },
-        rock     = { role = "fidget", anims = { { anim = "fullbody",      flag = Flag.MoveHigh } } },
-        paper    = { role = "fidget", anims = { { anim = "fullbody_alt1", flag = Flag.MoveHigh } } },
-        scissors = { role = "fidget", anims = { { anim = "fullbody_alt2", flag = Flag.MoveHigh } } },
-        exit     = { role = "exit",   anims = {} },
+        paper = {
+            role = "fidget",
+            await = 3000,
+            anims = { { anim = "fullbody_alt1", flag = Flag.MoveHigh, blendIn = 2, blendOut = 1 } },
+        },
+        rock = {
+            role = "fidget",
+            await = 3000,
+            anims = { { anim = "fullbody", flag = Flag.MoveHigh, blendIn = 2, blendOut = 1 } },
+        },
+        scissors = {
+            role = "fidget",
+            await = 2900,
+            anims = { { anim = "fullbody_alt2", flag = Flag.MoveHigh, blendIn = 2, blendOut = 1 } },
+        },
+        exit = { role = "exit", anims = {} },
     },
 })
