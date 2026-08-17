@@ -390,7 +390,7 @@ local function snack(id, name, menu, effects)
                 anims = { { dict = SNACK_EAT, anim = "quick_right_hand", flag = Flag.MoveHigh,
                             blendIn = 1.0, taskFilter = ARM } },
                 events = { { at = 0, run = function(ctx) fed(ctx) end } },
-                await  = "auto",
+                await  = 1900,
             },
         },
     })
@@ -422,19 +422,32 @@ da_anims.scenario("eat_generic_can", {
             next   = "exit",
         },
         exit = {
-            role  = "exit",
-            anims = { { dict = "mech_inventory@eating@canned_food@cylinder@d8-2_h10-5",
-                        anim = "right_hand", flag = Flag.MoveHigh, blendIn = 1.0,
-                        taskFilter = ARM } },
+            role = "exit",
+            await = 2850,
+            anims = {
+                {
+                    dict = "mech_inventory@eating@canned_food@cylinder@d8-2_h10-5",
+                    anim = "right_hand",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
             props = {
-                { prop = "can", at = 0, dict = "mech_inventory@eating@canned_food@cylinder@d8-2_h10-5",
-                  anim = "right_hand_can" },
-                { prop = "can", at = 1000, attach = true },
-                { prop = "can", at = 2650, detach = { velocity = -1.0, angle = 105, distance = 3.0,
-                                                      settle = 10000, discard = true } },
+                {
+                    at = 0,
+                    prop = "can",
+                    dict = "mech_inventory@eating@canned_food@cylinder@d8-2_h10-5",
+                    anim = "right_hand_can",
+                },
+                { at = 1000, prop = "can", attach = true },
+                {
+                    at = 2801,
+                    prop = "can",
+                    detach = { angle = 105, discard = true, distance = 3, settle = 10000, velocity = -1 },
+                },
             },
             events = { { at = 0, run = function(ctx) fed(ctx) end } },
-            await  = "auto",
         },
     },
 })
@@ -469,7 +482,6 @@ da_anims.scenario("eat_generic_stew", {
             end,
         },
 
-        -- Both props arrive here, and WHICH bowl and spoon is the item's business, not the config's.
         eat = {
             role  = "fidget",
             anims = { { dict = STEW, anim = "intro", flag = Flag.MoveHigh, blendIn = 2.0 } },
@@ -491,15 +503,12 @@ da_anims.scenario("eat_generic_stew", {
                         blendIn = 1.0 } },
             props = {
                 { prop = "bowl",  at = 600,  expression = 0.7 },
-                -- The loaded spoon becomes an empty one.
                 { prop = "spoon", at = 1100, attach = "Spoon.Empty" },
-                -- Spooning it out. Upstream's `while` loop, unrolled — which is all it ever was.
                 { prop = "bowl",  at = 2100, expression = 0.55 },
                 { prop = "bowl",  at = 2600, expression = 0.40 },
                 { prop = "bowl",  at = 3100, expression = 0.25 },
                 { prop = "bowl",  at = 3600, expression = 0.10 },
                 { prop = "bowl",  at = 4100, expression = 0.0  },
-                -- The physics workaround (see Propset.Bowl.EmptyNoFade).
                 { prop = "bowl",  at = 4600, attach = "Bowl.EmptyNoFade" },
                 { prop = "bowl",  at = 5000, detach = { velocity = -0.3, angle = 105, distance = 2.5,
                                                         settle = 10000, discard = true } },
@@ -571,57 +580,81 @@ da_anims.scenario("squat_drink", {
 -- Filling the canteen has NO idle — it isn't something you sit in, it's something that happens: take
 -- the canteen out, bend down, fill it, put it away. Upstream spelled the filling as an `idle` with a
 -- duration and a `next`, which is not an idle, it's a step with a length.
-local BUCKET_PICKUP = "amb_player@world_player_chore@bucket_pick_up@male_a"
+
+local function refill(ctx)
+    local item = ctx.args
+    if not item and API.getItems then
+        local found = API.getItems(function(i)
+            return i.name == "canteen" and (not i.info or i.info.water ~= 100)
+        end)
+        if found and next(found) then item = found[1] end
+    end
+    if not item then return end
+    API.setItemMetadata(item, { water = 100 })
+    API.notify("Canteen refilled", "success")
+end
 
 da_anims.scenario("fill_canteen", {
-    name  = "Fill Canteen",
-    menu  = { food = { key = "j" } },
-    when  = { canteenNotFull = true, atWaterSource = true, isRunning = false },
+    name = "Fill Canteen",
+    menu = { food = { key = "j" } },
+    when = { atWaterSource = true, canteenNotFull = true, isRunning = false },
     props = { canteen = { propset = "Canteen" } },
-
     states = {
         enter = {
-            role  = "enter",
-            anims = { { dict = CYLINDER, anim = "unholster", blendIn = 1.0 } },
-            props = { { prop = "canteen", at = 600, attach = "Canteen.Fill" } },
+            role = "enter",
+            next = "bend_down",
             await = 600,
-            next  = "bend_down",
+            anims = {
+                {
+                    dict = "mech_inventory@item@_templates@cylinder@d12_h6-7_inspecty@offhand@base",
+                    anim = "unholster",
+                    blendIn = 1,
+                },
+            },
+            props = { { at = 600, prop = "canteen", attach = "Canteen.Fill" } },
         },
         bend_down = {
-            role  = "fidget",
-            anims = { { dict = BUCKET_PICKUP .. "@stand_enter", anim = "enter_back_rf",
-                        blendIn = 1.0 } },
-            next  = "filling",
+            role = "fidget",
+            next = "filling",
+            anims = {
+                {
+                    dict = "amb_player@world_player_chore@bucket_pick_up@male_a@stand_enter",
+                    anim = "enter_back_rf",
+                    blendIn = 1,
+                },
+            },
         },
         filling = {
-            role  = "fidget",
-            anims = { { dict = BUCKET_PICKUP .. "@base", anim = "base", flag = Flag.Loop } },
-            events = { { at = 1000, run = function(ctx)
-                local item = ctx.args
-                if not item and API.getItems then
-                    local found = API.getItems(function(i)
-                        return i.name == "canteen" and (not i.info or i.info.water ~= 100)
-                    end)
-                    if found and next(found) then item = found[1] end
-                end
-                if not item then return end
-                API.setItemMetadata(item, { water = 100 })
-                API.notify("Canteen refilled", "success")
-            end } },
+            role = "fidget",
+            next = "exit",
             await = 4000,
-            next  = "exit",
+            anims = {
+                {
+                    dict = "amb_player@world_player_chore@bucket_pick_up@male_a@base",
+                    anim = "base",
+                    flag = Flag.Loop,
+                },
+            },
+            events = { { at = 1000, run = refill } },
         },
         exit = {
-            role  = "exit",
+            role = "exit",
+            await = 1500,
             anims = {
-                { at = 0,   dict = BUCKET_PICKUP:gsub("pick_up", "put_down") .. "@stand_exit",
-                  anim = "exit_front" },
-                -- Holstering it. `rate = 0.02` is upstream's playbackRate: the holster anim is played
-                -- almost frozen, so what you see is the pose, not the motion.
-                { at = 800, dict = "mech_inventory@item@_templates@cylinder@d12_h6-7_inspecty@offhand@base",
-                  anim = "holster", blendIn = 2.0, rate = 0.02 },
+                {
+                    at = 0,
+                    dict = "amb_player@world_player_chore@bucket_put_down@male_a@stand_exit",
+                    anim = "exit_front",
+                },
+                {
+                    at = 800,
+                    dict = "mech_inventory@item@_templates@cylinder@d12_h6-7_inspecty@offhand@base",
+                    anim = "holster",
+                    blendIn = 2,
+                    rate = 0.02,
+                },
             },
-            await = "auto",
+            props = { { at = 1380, prop = "canteen", discard = true } },
         },
     },
 })
@@ -629,9 +662,6 @@ da_anims.scenario("fill_canteen", {
 -- Drinking from the canteen empties it, twenty at a time, and it is the one scenario in the file that
 -- has to WRITE item metadata as it goes. When it runs dry it stops itself — from `onEnd`, so the
 -- mouthful you're in the middle of still finishes.
-local CANTEEN_HOLD = "mech_inventory@item@_templates@cylinder@d8-2_h10-5_inspecty@offhand@base"
-local DRINKING     = "amb_rest_drunk@world_human_drinking@male_a"
-
 local function swallow(ctx, reason)
     if reason ~= "completed" then return end
 
@@ -657,52 +687,89 @@ local function swallow(ctx, reason)
 end
 
 da_anims.scenario("drink_canteen", {
-    name  = "Drink Canteen",
-    menu  = { food = { key = "w" } },
-    when  = { onMount = allow, has_canteen = true, canteenHasWater = true, isRunning = false },
-    props = { canteen = { propset = "Canteen" } },
-
+    name = "Drink Canteen",
+    menu = { food = { key = "w" } },
+    when = { canteenHasWater = true, has_canteen = true, isRunning = false, onMount = allow },
+    props = { canteen = { model = "p_canteen01x", propset = "Canteen" } },
     states = {
         enter = {
-            role  = "enter",
-            anims = { { dict = CANTEEN_HOLD, anim = "unholster", flag = Flag.MoveHigh,
-                        blendIn = 1.0 } },
-            props = { { prop = "canteen", at = 900, attach = "Canteen.Drink" } },
+            role = "enter",
+            next = "drink",
             await = 1000,
-            next  = "drink",
-        },
-
-        idle = {
-            role  = "idle",
-            anims = { { dict = DRINKING .. "@base", anim = "base", flag = Flag.MoveHighLoop,
-                        taskFilter = "rightarm_nospine_filter" } },
-            menu  = {
-                { fidget = "drink", key = "d", label = "Drink"        },
-                { fidget = "swish", key = "s", label = "Drink, Swish" },
+            anims = {
+                {
+                    dict = "mech_inventory@item@_templates@cylinder@d8-2_h10-5_inspecty@offhand@base",
+                    anim = "unholster",
+                    flag = Flag.MoveHigh,
+                    blendIn = 1,
+                },
+            },
+            props = {
+                {
+                    at = 900,
+                    prop = "canteen",
+                    attach = {
+                        bone = "skel_r_hand",
+                        position = vec3(0.0371, -0.0474, -0.1114),
+                        rotation = vec3(26.21, 32.85, 5.73),
+                    },
+                },
             },
         },
-
-        -- The swallow is on the DRINK, not on the idle upstream hung it from. Water leaves the
-        -- canteen because you drank it, not because you went back to standing.
+        idle = {
+            role = "idle",
+            menu = {
+                { fidget = "drink", key = "d", label = "Drink" },
+                { fidget = "swish", key = "s", label = "Drink, Swish" },
+            },
+            anims = {
+                {
+                    dict = "amb_rest_drunk@world_human_drinking@male_a@base",
+                    anim = "base",
+                    flag = Flag.MoveHighLoop,
+                    taskFilter = "rightarm_nospine_filter",
+                },
+            },
+        },
         drink = {
-            role  = "fidget",
-            anims = { { dict = DRINKING .. "@idle_a", anim = "idle_a", flag = Flag.MoveHigh,
-                        taskFilter = ARM } },
+            role = "fidget",
+            await = 4700,
+            anims = {
+                {
+                    dict = "amb_rest_drunk@world_human_drinking@male_a@idle_a",
+                    anim = "idle_a",
+                    flag = Flag.MoveHigh,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
             onEnd = swallow,
         },
         swish = {
-            role  = "fidget",
-            anims = { { dict = DRINKING .. "@idle_a", anim = "idle_c", flag = Flag.MoveHigh,
-                        taskFilter = ARM } },
+            role = "fidget",
+            await = 12100,
+            anims = {
+                {
+                    dict = "amb_rest_drunk@world_human_drinking@male_a@idle_a",
+                    anim = "idle_c",
+                    flag = Flag.MoveHigh,
+                    taskFilter = "headneckandrightarm_filter",
+                },
+            },
             onEnd = swallow,
         },
-
         exit = {
-            role  = "exit",
-            anims = { { dict = CANTEEN_HOLD, anim = "holster", flag = Flag.MoveHigh,
-                        blendIn = 2.0, rate = 0.02 } },
-            props = { { prop = "canteen", at = 900, discard = true } },
-            await = "auto",
+            role = "exit",
+            await = 1200,
+            anims = {
+                {
+                    dict = "mech_inventory@item@_templates@cylinder@d8-2_h10-5_inspecty@offhand@base",
+                    anim = "holster",
+                    flag = Flag.MoveHigh,
+                    blendIn = 2,
+                    rate = 0.02,
+                },
+            },
+            props = { { at = 900, prop = "canteen", discard = true } },
         },
     },
 })
