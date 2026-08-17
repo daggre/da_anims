@@ -188,16 +188,16 @@ da_anims.scenario("banjo", {
                 { at = 2000, dict = PUTDOWN .. "@stand_exit", anim = "exit_front" },
             },
             props = { { prop = "banjo", at = 1900, detach = { velocity = 0.2, settle = 600,
-                                                              discard = true } } },
+                discard = true } } },
             await = 2600,
             next  = "exit",
         },
-
         exit = {
-            role  = "exit",
-            anims = { { dict = PUTDOWN .. "@stand_exit", anim = "exit_front" } },
-            props = { { prop = "banjo", at = 0, discard = true } },
-            await = "auto",
+            role = "exit",
+            await = 750,
+            anims = { { dict = "amb_work@world_human_pitch_fork_putdown@male_a@stand_exit", anim = "exit_front",
+                flag = Flag.Move, blendIn = 0.9, blendOut = 0.9, }, },
+            props = { { at = 500, prop = "banjo", detach = { discard = true, settle = 5000 } } },
         },
     },
 })
@@ -262,9 +262,9 @@ local sitStates = {
             },
             await = 4600,
         },
-
         exit = {
             role  = "exit",
+            await = "auto",
             anims = {
                 { at = 0,    dict = "@stand_exit_withprop", anim = "exit_front", hold = -1 },
                 { at = 100,  dict = SEATED, anim = "banjo_base", flag = Flag.MoveHighLoop,
@@ -272,8 +272,7 @@ local sitStates = {
                 { at = 1600, dict = CHAIR .. "@stand_exit_withprop", anim = "exit_front",
                   flag = Flag.MoveHighLoop, hold = 3000 },
             },
-            props = { { prop = "banjo", at = 4400, discard = true } },
-            await = "auto",
+            props = { { prop = "banjo", at = 4400, detach = { discard = true, settle = 5000 } } },
         },
 }
 
@@ -337,10 +336,16 @@ local standStates = {
 
     -- Same putdown as `banjo`'s: you lower the banjo the same way whatever you were doing with it.
     exit = {
-        role  = "exit",
-        anims = { { dict = PUTDOWN .. "@stand_exit", anim = "exit_front" } },
-        props = { { prop = "banjo", at = 0, discard = true } },
-        await = "auto",
+        role = "exit",
+        await = 3300,
+        anims = {
+            {
+                dict = "amb_misc@prop_human_seat_chair@banjo@male_a@stand_exit_withprop",
+                anim = "exit_front",
+                flag = Flag.MoveHigh,
+            },
+        },
+        props = { { at = 3128, prop = "banjo", detach = { discard = true, settle = 5000 } } },
     },
 }
 
