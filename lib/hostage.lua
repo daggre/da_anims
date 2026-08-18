@@ -29,44 +29,68 @@ da_anims.scenario("handsup", {
     name = "Hands Up",
     menu = { hostage = { key = "h" } },
     when = { onMount = allow },
-    dict = HANDSUP,
-
+    dict = "mech_loco_f@generic@reaction@handsup@unarmed@normal",
     defaults = { flag = Flag.MoveHigh },
-
     states = {
         enter = {
-            role  = "enter",
-            anims = { { anim = "intro", blendIn = 1.0, rate = 0.7 } },
-            next  = "idle",
+            role = "enter",
+            next = "idle",
+            anims = { { anim = "intro", blendIn = 1, rate = 0.7 } },
         },
         idle = {
-            role  = "idle",
-            anims = { { anim = "loop", flag = Flag.MoveHighLoop } },
-            menu  = {
-                { fidget = "trans_relax",     key = "r", label = "Relax"               },
-                { fidget = "trans_high",      key = "h", label = "High"                },
+            role = "idle",
+            menu = {
+                { fidget = "trans_relax", key = "r", label = "Relax" },
+                { fidget = "trans_high", key = "h", label = "High" },
                 { fidget = "trans_handshead", key = "z", label = "Hands On Head Kneel" },
             },
+            anims = { { anim = "loop", flag = Flag.MoveHighLoop } },
         },
-        trans_relax = {
-            role  = "transition", to = "handsup_relax",
-            anims = { { dict = TOUGH, anim = "loop", blendIn = 0.7 } },
+        trans_handshead = {
+            role = "transition",
+            to = "hands_on_head_kneel",
+            await = 3500,
+            anims = {
+                {
+                    dict = "mech_busted@unapproved",
+                    anim = "idle_2_hands_up",
+                    flag = 0,
+                    blendIn = 1.4,
+                },
+                {
+                    at = 2013,
+                    dict = "mech_busted@unapproved",
+                    anim = "idle_a",
+                    flag = Flag.Move,
+                    blendIn = 1.4,
+                },
+            },
         },
         trans_high = {
-            role  = "transition", to = "handsup_high",
-            anims = { { dict = HIGH, anim = "handsup_register_owner", blendIn = 0.7 } },
+            role = "transition",
+            to = "handsup_high",
+            nextBlendIn = 0.75,
+            anims = {
+                {
+                    dict = HIGH,
+                    anim = "handsup_register_owner",
+                    blendIn = 0.7,
+                },
+            },
+            await = 50,
         },
-        -- Kneeling is a one-way door: there's no edge back from hands_on_head_kneel.
-        trans_handshead = {
-            role  = "transition", to = "hands_on_head_kneel",
-            anims = { { dict = BUSTED, anim = "idle_2_hands_up", blendIn = 1.4, flag = 0 } },
-            await = 2800,
+        trans_relax = {
+            role = "transition",
+            to = "handsup_relax",
+            anims = {
+                {
+                    dict = "mech_loco_m@generic@reaction@handsup@unarmed@tough",
+                    anim = "loop",
+                    blendIn = 0.7,
+                },
+            },
         },
-        exit = {
-            role  = "exit",
-            anims = { { anim = "outro", blendIn = 1.0, rate = 1.3 } },
-            await = "auto",
-        },
+        exit = { role = "exit", await = 1000, anims = { { anim = "outro", blendIn = 1, rate = 1.3 } } },
     },
 })
 
@@ -96,10 +120,14 @@ da_anims.scenario("handsup_high", {
         trans_relax = {
             role  = "transition", to = "handsup_relax",
             anims = { { dict = TOUGH, anim = "loop", blendIn = 0.7 } },
+            await = 100,
+            nextBlendIn = 0.5,
         },
         trans_handsup = {
             role  = "transition", to = "handsup",
             anims = { { anim = "loop", blendIn = 0.7 } },
+            await = 100,
+            nextBlendIn = 0.5,
         },
         trans_handshead = {
             role  = "transition", to = "hands_on_head_kneel",
@@ -156,24 +184,42 @@ da_anims.scenario("handsup_relax", {
 da_anims.scenario("hands_on_head_kneel", {
     name = "Hands On Head Kneel",
     menu = { hostage = { key = "z" } },
-    dict = BUSTED,
-
+    dict = "mech_busted@unapproved",
     states = {
         enter = {
-            role  = "enter",
-            anims = { { anim = "idle_2_hands_up", blendIn = 1.0 } },
-            await = 2800,
-            next  = "idle",
+            role = "enter",
+            next = "idle",
+            nextBlendIn = 0.8,
+            await = 4000,
+            anims = { { anim = "idle_2_hands_up", blendIn = 1 } },
         },
         idle = {
-            role  = "idle",
+            role = "idle",
+            guard = { canClimb = false, canJump = false, canRun = false },
             anims = { { anim = "idle_a", flag = Flag.Loop } },
-            guard = { canRun = false, canJump = false, canClimb = false },
+            menu  = {
+                { fidget = "trans_handsup", key = "s", label = "Stand" },
+            },
+        },
+        trans_handsup = {
+            role = "transition",
+            to = "handsup",
+            await = 1900,
+            anims = {
+                { anim = "hands_up_2_idle" },
+                {
+                    at = 72,
+                    dict = "mech_loco_f@generic@reaction@handsup@unarmed@normal",
+                    anim = "loop",
+                    flag = Flag.MoveHigh,
+                    blendIn = 0.6,
+                },
+            },
         },
         exit = {
-            role  = "exit",
-            anims = { { anim = "hands_up_2_idle" } },
+            role = "exit",
             await = "auto",
+            anims = { { anim = "hands_up_2_idle", blendIn = 0.5 } },
         },
     },
 })
@@ -182,25 +228,20 @@ da_anims.scenario("hands_on_head_kneel", {
 da_anims.scenario("hands_on_head", {
     name = "Hands On Head",
     menu = { hostage = { key = "x" } },
-    dict = BUSTED,
-
+    dict = "mech_busted@unapproved",
     defaults = { flag = Flag.MoveHigh },
-
     states = {
         enter = {
-            role  = "enter",
-            anims = { { anim = "idle_2_hands_up", blendIn = 1.0 } },
+            role = "enter",
+            next = "idle",
             await = 2800,
-            next  = "idle",
+            anims = { { anim = "idle_2_hands_up", blendIn = 1 } },
         },
-        idle = {
-            role  = "idle",
-            anims = { { anim = "idle_a", flag = Flag.MoveHighLoop } },
-        },
+        idle = { role = "idle", anims = { { anim = "idle_a", flag = Flag.MoveHighLoop } } },
         exit = {
-            role  = "exit",
-            anims = { { anim = "hands_up_2_idle" } },
+            role = "exit",
             await = "auto",
+            anims = { { anim = "hands_up_2_idle", blendIn = 0.6 } },
         },
     },
 })
@@ -210,34 +251,36 @@ da_anims.scenario("hands_on_head", {
 da_anims.scenario("hands_tied", {
     name = "Hands Tied",
     menu = { hostage = { key = "t" } },
-    dict = HOSTAGE,
-
+    dict = "mini_hostage",
     states = {
         enter = {
-            role  = "enter",
-            anims = { { anim = "gped_host_sit_idl", flag = Flag.UpperBody, blendIn = 1.0 } },
+            role = "enter",
+            next = "idle",
             await = 1000,
-            next  = "idle",
+            anims = { { anim = "gped_host_sit_idl", flag = Flag.Move, blendIn = 1 } },
         },
         idle = {
-            role  = "idle",
-            anims = { { anim = "gped_host_sit_idl", flag = Flag.MoveLoop } },
-            menu  = {
+            role = "idle",
+            menu = {
                 { fidget = "trans_knl", key = "z", label = "Kneel" },
-                { fidget = "trans_sit", key = "s", label = "Sit"   },
+                { fidget = "trans_sit", key = "s", label = "Sit" },
             },
+            anims = { { anim = "gped_host_sit_idl", flag = Flag.MoveLoop } },
         },
         trans_knl = {
-            role  = "transition", to = "hands_tied_kneel",
-            anims = { { anim = "gped_host_knl_pre" } },
+            role = "transition",
+            to = "hands_tied_kneel",
+            anims = { { anim = "gped_host_knl_pre", blendIn = 0.7 } },
         },
         trans_sit = {
-            role  = "transition", to = "hands_tied_sit",
+            role = "transition",
+            to = "hands_tied_sit",
             anims = { { anim = "gped_host_sit_pre" } },
         },
         exit = {
-            role  = "exit",
-            anims = { { anim = "gped_host_sit_post", flag = Flag.UpperBody } },
+            role = "exit",
+            await = 500,
+            anims = { { anim = "gped_host_sit_pst", flag = Flag.UpperBody, blendOut = 0.65 } },
         },
     },
 })
