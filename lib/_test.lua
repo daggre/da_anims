@@ -128,6 +128,13 @@ da_anims.scenario("_test_prop_b", {
             role  = "idle",
             anims = { { dict = "@base", anim = "base", flag = Flag.MoveHighLoop } },
         },
+        -- Somewhere in B that ISN'T its idle, so "arrived where the player picked" is
+        -- distinguishable from "landed on the idle" (anims `transitionArrivesAtThePick`).
+        wave = {
+            role  = "fidget",
+            anims = { { dict = "@base", anim = "base", flag = Flag.MoveHigh } },
+            await = 400,
+        },
         exit = {
             role  = "exit",
             anims = { { dict = "@stand_exit", anim = "exit_front", flag = Flag.MoveHigh } },

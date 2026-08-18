@@ -57,6 +57,21 @@ function Queue.advance(run, state)
     end
 
     if state.role == "transition" then
+        -- A PREVIEW STOPS HERE, where normal play crosses over.
+        --
+        -- In game a transition hands the run to the target scenario and parks on its idle, which is
+        -- right — but the editor is previewing the DEPARTURE, and the target is a different,
+        -- already-registered scenario that the draft on the ped is not. Crossing over would leave the
+        -- ped parked in a run the editor doesn't own: the playhead goes dead (scnState only reports
+        -- OUR draft back), the stop button would exit the target instead of the draft, and the next
+        -- preview has to sit through the target's whole exit timeline before it can start. So the
+        -- preview ends at the end of the transition, exactly as an `exit` preview does above.
+        if run.preview then
+            log.debug("anims: preview stops at the transition to '" .. tostring(state.to) ..
+                "' — preview that scenario directly to see the landing")
+            Core.run.finish("completed")
+            return
+        end
         Queue.transition(run, state)
         return
     end
@@ -101,8 +116,18 @@ function Queue.transition(run, state)
     Core.entity.diffProps(run.scenario.props, target.props)
 
     run.scenario = target
-    -- Arrive at the IDLE. The target's `enter` is skipped — you're already sitting.
-    enter(run, target.idle)
+
+    -- Arrive at the IDLE — unless something was PICKED for the target while this transition was
+    -- still playing, in which case arrive there instead. The target's `enter` is skipped either
+    -- way; you're already sitting. See Queue.play for who sets this and why.
+    local arriveId = run.arriveAt
+    run.arriveAt = nil
+    local arrival = arriveId and target.states[arriveId] or target.idle
+    if arriveId and not target.states[arriveId] then
+        log.warn("anims: queued arrival '" .. tostring(arriveId) .. "' is not a state of '" ..
+            target.id .. "' — landing on the idle")
+    end
+    enter(run, arrival)
 end
 
 -- Where this run will COME TO REST if nothing else happens — not where it is right now.
@@ -174,8 +199,33 @@ Queue.play = function(scenarioId, stateId, args, opts)
     local run = Core.run.current
     if run and run.scenario.id == scenarioId then
         -- Same scenario: this is a fidget/transition pick from the menu, not a re-entry.
+        -- The flag still has to be set here: re-previewing while the draft is already on the ped
+        -- takes this branch, and a run that lost it would follow the transition out.
+        if opts and opts.preview then run.preview = true end
+        run.arriveAt = nil   -- steering somewhere else abandons any queued arrival
         enter(run, state)
         return true
+    end
+
+    -- ALREADY ON THE WAY THERE. The run is mid-transition (or heading into one) to this very
+    -- scenario, which is precisely what the menu told the player when it offered them these
+    -- options: it lists the DESTINATION's, not the current scenario's (Queue.destination). Acting
+    -- on that offer must not tear the run down. Falling through to the branch below would play the
+    -- DEPARTING scenario's outro over a transition that was already leaving — a stand-up out of a
+    -- chair mid-way through standing up out of it — and then start a fresh run, which re-creates
+    -- the props the transition's diff exists to carry across untouched.
+    --
+    -- So the pick is recorded and the transition lands on it instead of on the target's idle.
+    -- Asked through Queue.destination, so the queue agrees with the menu by construction rather
+    -- than by two copies of the same walk.
+    if run then
+        local dest = Queue.destination(run)
+        if dest and dest.id == scenarioId then
+            run.arriveAt = stateId
+            log.debug("anims: '" .. tostring(stateId or "idle") .. "' queued for arrival in '" ..
+                scenarioId .. "' — the transition already under way lands there")
+            return true
+        end
     end
 
     -- Exiting the active run first means waiting for its exit timeline, so this leg needs a thread.
@@ -185,10 +235,11 @@ Queue.play = function(scenarioId, stateId, args, opts)
             Core.waitForIdleQueue()
         end
         local run = Core.run.start(s, args)
-        -- Only the editor's preview sets these two (Queue.carriedStates / Queue.arrivalBlend);
-        -- normal play leaves them nil.
+        -- Only the editor's preview sets these three (Queue.carriedStates / Queue.arrivalBlend, and
+        -- `preview` itself, which stops the run at a transition); normal play leaves them nil.
         if opts and opts.establishCarried then run.establishCarried = opts.establishCarried end
         if opts and opts.seedBlendIn then run.seedBlendIn = opts.seedBlendIn end
+        if opts and opts.preview then run.preview = true end
         enter(run, state)
     end)
     return true
@@ -273,6 +324,7 @@ Queue.preview = function(scenarioId, stateId, opts)
         ignoreWhen       = opts and opts.ignoreWhen,
         establishCarried = Queue.carriedStates(s, first),
         seedBlendIn      = Queue.arrivalBlend(s, first),
+        preview          = true,   -- don't cross into a transition's target (see Queue.advance)
     }
 
     if viaIdle then
@@ -320,6 +372,7 @@ Queue.go = function(stateId)
         log.error("anims: goto unknown state '" .. tostring(stateId) .. "'")
         return false
     end
+    run.arriveAt = nil   -- steering by hand abandons any arrival queued for a transition
     enter(run, state)
     return true
 end
